@@ -69,6 +69,11 @@ NAVIDROME_PASSWORD = os.environ["NAVIDROME_PASSWORD"]
 LIQUIDSOAP_HOST = os.environ.get("LIQUIDSOAP_HOST", "liquidsoap")
 LIQUIDSOAP_PORT = int(os.environ.get("LIQUIDSOAP_PORT", "1234"))
 ICECAST_STREAM_URL = os.environ["ICECAST_STREAM_URL"]
+# Optional lossless (Ogg/FLAC) mount behind the player's HQ toggle. Empty hides the
+# toggle - set it only once the URL actually reaches Icecast's /radio.flac (in deploy
+# that means a tunnel route for the path, same as /radio.mp3).
+ICECAST_HQ_STREAM_URL = os.environ.get("ICECAST_HQ_STREAM_URL", "")
+STREAM_MOUNTS = {"/radio.mp3", "/radio.flac"}
 # When set (to the browser-facing app origin), Icecast is configured to send
 # credentialed-CORS headers for the stream, so the page can tag the <audio>
 # element crossorigin="use-credentials" and the in-page visualizer can read it
@@ -172,7 +177,7 @@ async def stream_auth(request: Request):
     fields = parse_qs(body.decode("utf-8", errors="replace"))
     cookie = fields.get("ClientHeader.cookie", [""])[0]
     if (fields.get("action") == ["listener_add"]
-            and fields.get("mount", [""])[0].split("?", 1)[0] == "/radio.mp3"
+            and fields.get("mount", [""])[0].split("?", 1)[0] in STREAM_MOUNTS
             and valid_session(session_from_cookie(cookie), INVITE_TOKEN)):
         return Response(headers={"icecast-auth-user": "1"})
     return Response(status_code=403)
@@ -228,6 +233,7 @@ async def index(request: Request):
         {
             "request": request,
             "stream_url": ICECAST_STREAM_URL,
+            "hq_stream_url": ICECAST_HQ_STREAM_URL,
             "stream_cors": STREAM_CORS,
             "asset_version": ASSET_VERSION,
         },

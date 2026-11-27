@@ -26,6 +26,9 @@ services:
       LIQUIDSOAP_HOST: liquidsoap
       LIQUIDSOAP_PORT: 1234
       ICECAST_STREAM_URL: ${ICECAST_STREAM_URL}
+      # Optional lossless mount behind the HQ toggle; unset hides the toggle. Needs its
+      # own tunnel route (/radio.flac → Icecast), same as /radio.mp3.
+      ICECAST_HQ_STREAM_URL: ${ICECAST_HQ_STREAM_URL:-}
       # Same key the icecast service reads; lets the app tag the <audio> element
       # for CORS. Unset for a same-origin deploy.
       ICECAST_CORS_ORIGIN: ${ICECAST_CORS_ORIGIN-}

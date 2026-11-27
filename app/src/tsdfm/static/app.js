@@ -132,6 +132,14 @@ const CLIENT_ID_KEY = "tsdfm_client_id";
 const NAME_KEY = "tsdfm_name";
 const AVATAR_KEY = "tsdfm_avatar";
 const THEME_KEY = "tsdfm_theme";
+const HQ_KEY = "tsdfm_hq";
+
+// The lossless mount is offered only when the server configured one *and* this
+// browser can decode Ogg/FLAC from a stream - Safari can't, so it never sees the toggle.
+const HQ_STREAM_URL = document.getElementById("radio-audio")?.dataset.hqSrc || "";
+const MP3_STREAM_URL = document.getElementById("radio-audio")?.getAttribute("src") || "";
+const HQ_SUPPORTED = Boolean(HQ_STREAM_URL)
+  && document.createElement("audio").canPlayType('audio/ogg; codecs="flac"') !== "";
 
 function resolveInvite() {
   const url = new URL(location.href);
@@ -188,6 +196,7 @@ const state = {
   votes: { skip: 0, skipNeeded: 1, like: 0 },
   favorited: false,      // current track starred in Navidrome
   djBreaksEnabled: false, // room-wide: AI DJ patter between songs
+  hq: HQ_SUPPORTED && localStorage.getItem(HQ_KEY) === "1", // per-listener: lossless mount
   view: "room",
   libraryDraft: "",
   library: { kind: "alphabeticalByName", query: "", offset: 0, albums: [], album: null, songs: [], artists: [], artist: null, stats: null, loading: false, loaded: false, error: "" },
@@ -250,6 +259,7 @@ function render() {
   renderSearch();
   renderVotes();
   renderDjBreaks();
+  renderHq();
   renderLibrary();
   renderLibraryQueue();
   renderToast();
@@ -939,6 +949,14 @@ function renderDjBreaks() {
   btn.setAttribute("aria-pressed", state.djBreaksEnabled ? "true" : "false");
 }
 
+// Per-listener, unlike DJ breaks: it only picks which mount this <audio> pulls.
+function renderHq() {
+  const btn = $("hq-btn");
+  btn.hidden = !HQ_SUPPORTED;
+  btn.classList.toggle("active", state.hq);
+  btn.setAttribute("aria-pressed", state.hq ? "true" : "false");
+}
+
 // Fire-and-forget actions (queueing a track) get no echo of their own from the
 // server, so this is their acknowledgement. The dismiss timer lives outside
 // render() - render only mirrors whether state.toast is currently set, and keeps
@@ -1238,7 +1256,30 @@ for (const event of ["playing", "timeupdate"]) {
   });
 }
 
+function syncStreamSource() {
+  // Both mounts carry the same program, so switching is just a reconnect to the
+  // other one - keep playing (and muted-ness) across it, like reloadStream().
+  const wanted = state.hq ? HQ_STREAM_URL : MP3_STREAM_URL;
+  if (radioAudio.getAttribute("src") === wanted) return;
+  const wasPlaying = !radioAudio.paused;
+  const wasMuted = radioAudio.muted;
+  radioAudio.setAttribute("src", wanted);
+  radioAudio.load();
+  radioAudio.muted = wasMuted;
+  if (wasPlaying) ensurePlaying();
+}
+
+// If the lossless mount fails (not routed, Liquidsoap not feeding it, a browser that
+// claimed support but chokes), drop back to MP3 for this page load. Not persisted, so
+// a transient outage doesn't silently turn someone's preference off for good.
+radioAudio.addEventListener("error", () => {
+  if (!state.hq || radioAudio.getAttribute("src") !== HQ_STREAM_URL) return;
+  setState({ hq: false });
+  showToast("HQ stream unavailable - back to MP3", "deny");
+});
+
 function syncAudio() {
+  syncStreamSource();
   const np = state.nowPlaying;
   const id = np && np.on_air ? np.id : null;
   if (id && id !== lastSyncedTrackId) {
@@ -1341,6 +1382,11 @@ $("skip-btn").addEventListener("click", () => send({ type: "vote_skip" }));
 $("like-btn").addEventListener("click", () => send({ type: "vote_like" }));
 $("fav-btn").addEventListener("click", () => send({ type: "toggle_favorite" }));
 $("dj-breaks-btn").addEventListener("click", () => send({ type: "toggle_dj_breaks" }));
+$("hq-btn").addEventListener("click", () => {
+  const hq = !state.hq;
+  localStorage.setItem(HQ_KEY, hq ? "1" : "0");
+  setState({ hq });
+});
 $("chat-send").addEventListener("click", sendChat);
 $("chat-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") sendChat();

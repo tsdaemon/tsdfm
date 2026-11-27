@@ -401,6 +401,9 @@ h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: upp
 }
 
 #volume-slider { flex: 1; min-width: 0; accent-color: var(--accent); }
+/* HQ (lossless mount) - per-listener, dim until on, like the DJ breaks toggle. */
+#hq-btn { background: transparent; color: var(--muted); border: 1px solid var(--border); flex-shrink: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+#hq-btn.active { color: var(--accent); border-color: var(--accent); }
 
 #dj-list { list-style: none; margin: 0; padding: 0; }
 #dj-list li.dj-entry { padding: 8px 0; border-bottom: 1px solid var(--border); }

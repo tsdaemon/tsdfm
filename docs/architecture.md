@@ -54,7 +54,7 @@ addresses. Legacy artwork URLs in saved queues are converted when restored.
 | Piece | Role | Port |
 |---|---|---|
 | **app** (FastAPI) | Room state, DJ rotation, chat, invite auth, Navidrome search proxy | 8080 (`task dev`/Dockerfile default; deploy overrides to `APP_PORT`, default 6490) |
-| **liquidsoap** | Fetches + decodes tracks, encodes one continuous MP3 stream | 1234 (telnet, localhost only) |
+| **liquidsoap** | Fetches + decodes tracks, encodes one continuous stream twice: MP3 + Ogg/FLAC | 1234 (telnet, localhost only) |
 | **icecast** | Broadcasts that stream to listeners | `ICECAST_PORT`, default 6491 |
 | **piper** | Local text-to-speech for DJ breaks (only the app talks to it) | 5000 (HTTP, localhost only) |
 | **navidrome** | The music library (external — you run it separately) | 4533 |
@@ -67,7 +67,18 @@ silence = blank(duration=5.)                 # played when the queue runs dry
 radio  = fallback(track_sensitive=false, [queue, silence])
 bitrate = int_of_string(environment.get(default="320", "STREAM_BITRATE"))
 output.icecast(%mp3(bitrate=bitrate), mount="radio.mp3", ..., radio)
+output.icecast(%ogg(%flac(...)), mount="radio.flac", ..., radio)   # HQ, opt-in
 ```
+
+**Two mounts, one program.** Both outputs encode the same `radio` source, so they stay
+in lockstep and the app doesn't know or care which one a listener is on. MP3 is the
+default because it plays everywhere and costs `STREAM_BITRATE` per listener. The FLAC
+mount is opt-in per listener (the player's HQ toggle, remembered in localStorage):
+3–5× the upload, unavailable on Safari (no Ogg), and only truly lossless when the
+library file was. If it fails to load, the page drops back to MP3 for that session.
+Ogg/FLAC titles arrive as a new chained Ogg stream per track rather than ICY, which
+browsers handle less gracefully. If HQ listeners report a stall at every track change,
+that's the suspect.
 
 The `fallback` is what keeps the Icecast source connected during dead air — without it,
 the mount would drop every time the queue emptied and every listener would be
@@ -450,6 +461,7 @@ All via `.env` (see `.env.example`):
 | `NAVIDROME_URL` / `_USERNAME` / `_PASSWORD` | app | Your existing Navidrome; not managed by this stack |
 | `INVITE_TOKEN` | app | The shared invite secret; `task invite` generates and prints the link |
 | `ICECAST_STREAM_URL` | app → browser | Public URL the `<audio>` element points at |
+| `ICECAST_HQ_STREAM_URL` | app → browser | Optional lossless `/radio.flac` URL behind the HQ toggle; unset hides it |
 | `ICECAST_SOURCE_PASSWORD` | icecast + liquidsoap | Must match on both sides or the mount never connects |
 | `ICECAST_ADMIN_PASSWORD` / `_RELAY_PASSWORD` / `_HOSTNAME` | icecast | |
 | `LIQUIDSOAP_HOST` / `_PORT` | app | `liquidsoap:1234` in Docker; `localhost:1234` for `task dev` |

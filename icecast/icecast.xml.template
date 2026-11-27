@@ -8,7 +8,8 @@
 
     <limits>
         <clients>100</clients>
-        <sources>2</sources>
+        <!-- 2 mounts (mp3 + flac), plus headroom for a reconnect overlapping a stale source -->
+        <sources>4</sources>
         <queue-size>524288</queue-size>
         <client-timeout>30</client-timeout>
         <header-timeout>15</header-timeout>
@@ -34,6 +35,17 @@
 
     <mount>
         <mount-name>/radio.mp3</mount-name>
+        <authentication type="url">
+            <option name="listener_add" value="${ICECAST_AUTH_URL}"/>
+            <option name="headers" value="cookie"/>
+            <option name="header_prefix" value="ClientHeader."/>
+            <option name="auth_header" value="icecast-auth-user: 1"/>
+        </authentication>
+    </mount>
+
+    <!-- Lossless HQ mount, same listener auth. Liquidsoap feeds both from one source. -->
+    <mount>
+        <mount-name>/radio.flac</mount-name>
         <authentication type="url">
             <option name="listener_add" value="${ICECAST_AUTH_URL}"/>
             <option name="headers" value="cookie"/>

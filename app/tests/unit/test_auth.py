@@ -39,6 +39,10 @@ async def test_session_and_icecast_callback(api):
         data["ClientHeader.cookie"] = f"{COOKIE}={client.cookies[COOKIE]}"
         response = await client.post("/api/stream-auth", data=data)
         assert response.headers["icecast-auth-user"] == "1"
+        hq = {**data, "mount": "/radio.flac"}
+        assert (await client.post("/api/stream-auth", data=hq)).headers["icecast-auth-user"] == "1"
+        other = {**data, "mount": "/admin"}
+        assert (await client.post("/api/stream-auth", data=other)).status_code == 403
         data["ClientHeader.cookie"] += "forged"
         response = await client.post("/api/stream-auth", data=data)
         assert response.status_code == 403
