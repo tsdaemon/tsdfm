@@ -14,7 +14,9 @@ USER root
 ARG PIPER_VERSION=2023.11.14-2
 ARG PIPER_VOICE=en_US-lessac-medium
 
-RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir flask==3.0.3
+# pip and setuptools leave the venv: install-time tools only, and setuptools' CVEs would ship.
+RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir flask==3.0.3 \
+    && /venv/bin/pip uninstall -y -q setuptools pip
 
 # Piper binary, matched to the build platform's architecture (Piper's names are uname -m's).
 RUN set -eux; \
