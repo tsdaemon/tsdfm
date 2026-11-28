@@ -7,8 +7,8 @@
 #
 # Wolfi (Chainguard), glibc as onnxruntime needs: the -dev image fetches Piper, the voice and
 # Flask; the runtime image has Python and its libraries only, no shell or package manager.
-# Both pinned by digest (Dependabot).
-FROM cgr.dev/chainguard/python:latest-dev@sha256:a940d25c3807f523fc5b9bd6e9af0b95f04483d60c7434cd365cdb6fece39cd5 AS build
+#
+FROM cgr.dev/chainguard/python:latest-dev AS build
 USER root
 
 ARG PIPER_VERSION=2023.11.14-2
@@ -34,7 +34,7 @@ RUN set -eux; \
     wget -q "${base}/${v}.onnx"; \
     wget -q "${base}/${v}.onnx.json"
 
-FROM cgr.dev/chainguard/python:latest@sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f
+FROM cgr.dev/chainguard/python:latest
 ARG PIPER_VOICE=en_US-lessac-medium
 ENV PIPER_VOICE=${PIPER_VOICE}
 ENV LD_LIBRARY_PATH=/opt/piper
