@@ -1,0 +1,26 @@
+# Trivy ignore file for tsdfm's images on theseus: the theseus trivy role copies it as
+# ignore/project-tsdfm.yaml and applies it to every container of the tsdfm compose project.
+# Noise only: CVEs that cannot apply to this image (see roles/configuration/trivy/README.md in theseus).
+# Accepted risk goes to the Digital Home — Security board, never here.
+# Generated from the Trivy run of 2026-11-28; ids with versionless purls, so they hold across versions.
+vulnerabilities:
+  # --- tsdfm-icecast-1
+  # linux-pam pam_namespace: not in any PAM stack
+  - {id: CVE-2025-6020, purls: ["pkg:deb/debian/libpam-modules", "pkg:deb/debian/libpam-modules-bin", "pkg:deb/debian/libpam-runtime", "pkg:deb/debian/libpam0g"], statement: "pam_namespace is not in any PAM stack of this image"}
+  # --- tsdfm-liquidsoap-1
+  # apt: runs only at image build
+  - {id: CVE-2026-109518, purls: ["pkg:deb/debian/apt", "pkg:deb/debian/libapt-pkg7.0"], statement: "apt runs only at image build; the container is replaced, never apt-upgraded"}
+  # MIT krb5 KDC/kadmind server bugs: only the client libraries are installed
+  - {id: CVE-2026-107364, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112315, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112316, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112317, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112318, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112319, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112320, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112321, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112322, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-112323, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-118380, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-119079, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
+  - {id: CVE-2026-71200, purls: ["pkg:deb/debian/libgssapi-krb5-2", "pkg:deb/debian/libk5crypto3", "pkg:deb/debian/libkrb5-3", "pkg:deb/debian/libkrb5support0"], statement: "KDC/kadmind server bug; only the krb5 client libraries are installed"}
