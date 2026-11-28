@@ -4,14 +4,17 @@
 # Uses the standalone Piper *binary* (bundles its own phonemizer + onnxruntime) rather
 # than `pip install piper-tts`, whose piper-phonemize dependency has no working wheel on
 # current Python. A ~20-line Flask wrapper shells out to it.
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ARG PIPER_VERSION=2023.11.14-2
 ARG PIPER_VOICE=en_US-lessac-medium
 ENV PIPER_VOICE=${PIPER_VOICE}
 ENV LD_LIBRARY_PATH=/opt/piper
 
-RUN apt-get update \
+# Debian fixes newer than the base image. APT_REFRESH (the ISO week, set by the deploy task)
+# makes this layer rerun once a week instead of staying cached.
+ARG APT_REFRESH
+RUN : "$APT_REFRESH" && apt-get update && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends wget ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir flask==3.0.3

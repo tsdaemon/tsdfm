@@ -1,0 +1,7 @@
+# Base images are pinned by digest; this opens a PR when a tag's digest (or tag) moves.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: ["/app", "/liquidsoap", "/icecast", "/piper"]
+    schedule:
+      interval: weekly

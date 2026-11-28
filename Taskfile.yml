@@ -93,7 +93,9 @@ tasks:
     cmds:
       # `up` recreates only the services whose config or image actually changed,
       # so a routine app change leaves liquidsoap/icecast (and the stream) alone.
-      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml up -d --build
+      # --pull: the registry's base, not a cached copy; APT_REFRESH: Debian fixes once a week.
+      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml build --pull --build-arg APT_REFRESH=$(date +%G-W%V)
+      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml up -d
 
   deploy:down:
     desc: Stop the full stack on the remote NAS
@@ -112,7 +114,7 @@ tasks:
     desc: Build app and Icecast on the NAS without restarting services
     dotenv: ['.env.deploy']
     cmds:
-      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml build app icecast
+      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml build --pull --build-arg APT_REFRESH=$(date +%G-W%V) app icecast
 
   deploy:auth:verify:
     desc: Read-only public authentication and audio check using the deploy invite

@@ -1,6 +1,12 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
-COPY --from=ghcr.io/astral-sh/uv:0.7.8 /uv /uvx /bin/
+# Debian fixes newer than the base image. APT_REFRESH (the ISO week, set by the deploy task)
+# makes this layer rerun once a week instead of staying cached.
+ARG APT_REFRESH
+RUN : "$APT_REFRESH" && apt-get update && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:0.7.8@sha256:0178a92d156b6f6dbe60e3b52b33b421021f46d634aa9f81f42b91445bb81cdf /uv /uvx /bin/
 
 WORKDIR /app
 
