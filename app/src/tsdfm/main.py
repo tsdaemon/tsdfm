@@ -229,9 +229,9 @@ ASSET_VERSION = str(int(time.time()))
 @app.get("/")
 async def index(request: Request):
     return templates.TemplateResponse(
+        request,
         "index.html",
         {
-            "request": request,
             "stream_url": ICECAST_STREAM_URL,
             "hq_stream_url": ICECAST_HQ_STREAM_URL,
             "stream_cors": STREAM_CORS,
