@@ -2,7 +2,8 @@ services:
   icecast:
     build: ./icecast
     ports:
-      - "${ICECAST_PORT:-6491}:${ICECAST_PORT:-6491}"
+      # Loopback only: the Cloudflare Tunnel (cloudflared, host network) and local dev reach it there.
+      - "127.0.0.1:${ICECAST_PORT:-6491}:${ICECAST_PORT:-6491}"
     environment:
       ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD}
       ICECAST_RELAY_PASSWORD: ${ICECAST_RELAY_PASSWORD}

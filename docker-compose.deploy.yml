@@ -55,7 +55,8 @@ services:
       - room-state:/data
       - dj-break-cache:/clips
     ports:
-      - "${APP_PORT:-6490}:${APP_PORT:-6490}"
+      # Loopback only, for the Cloudflare Tunnel (cloudflared, host network); the LAN goes through Traefik.
+      - "127.0.0.1:${APP_PORT:-6490}:${APP_PORT:-6490}"
     restart: unless-stopped
     # Configurable (APP_PORT in .env.deploy) rather than the Dockerfile's
     # default 8080, just to keep it visually distinct from other services'
@@ -66,11 +67,11 @@ services:
     labels:
       # Discovered by the NAS's Traefik over the docker socket - no shared
       # network needed, see https://github.com/tsdaemon/theseus traefik role.
-      # web_local only, not web/websecure+letsencrypt - public HTTPS is
-      # Cloudflare's job (Tunnel or proxy in front), not Traefik's, here.
+      # LAN-only HTTPS name on web_secure (theseus's wildcard cert for the local domain); public HTTPS
+      # is Cloudflare's job (the Tunnel), not Traefik's.
       traefik.enable: "true"
       traefik.http.routers.tsdfm.rule: "Host(`${APP_HOSTNAME_LOCAL}`)"
-      traefik.http.routers.tsdfm.entrypoints: "web_local"
+      traefik.http.routers.tsdfm.entrypoints: "web_secure"
       traefik.http.services.tsdfm.loadbalancer.server.port: "${APP_PORT:-6490}"
       # Homepage dashboard tile - queried over the same local route above, so
       # no extra port or network wiring is needed.
@@ -80,7 +81,7 @@ services:
       homepage.href: "${APP_PUBLIC_URL}"
       homepage.description: Turntable.fm-style radio for friends
       homepage.widget.type: customapi
-      homepage.widget.url: "http://${APP_HOSTNAME_LOCAL}/api/stats"
+      homepage.widget.url: "https://${APP_HOSTNAME_LOCAL}/api/stats"
       homepage.widget.headers.Authorization: "Bearer ${STATS_API_TOKEN:-}"
       homepage.widget.mappings[0].field: connectedusers
       homepage.widget.mappings[0].label: Connected users
