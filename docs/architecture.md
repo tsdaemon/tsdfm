@@ -381,10 +381,10 @@ flowchart TB
     subgraph prod["task deploy — remote NAS"]
         direction LR
         Public(("friends'<br/>browsers")) -->|"HTTPS, path-routed<br/>(cloudflared - outside this repo)"| CF["Cloudflare Tunnel"]
-        CF -->|"/ → :APP_PORT"| pa["app:APP_PORT<br/>(published)"]
-        CF -->|"/radio.mp3 → :ICECAST_PORT"| pi["icecast:ICECAST_PORT<br/>(published)"]
-        LANuser(("browser on<br/>the LAN")) -->|"HTTP<br/>Host(APP_HOSTNAME_LOCAL)"| Traefik["Traefik<br/>(existing, network_mode: host)"]
-        Traefik -->|"docker-labels discovery"| pa
+        CF -->|"web_cloudflare<br/>(CrowdSec bans + WAF)"| Traefik["Traefik<br/>(existing, network_mode: host)"]
+        LANuser(("browser on<br/>the LAN")) -->|"HTTPS, web_secure<br/>Host(APP_HOSTNAME_LOCAL)"| Traefik
+        Traefik -->|"everything else"| pa["app:APP_PORT"]
+        Traefik -->|"/radio.mp3 (public)"| pi["icecast:ICECAST_PORT"]
         pa -.->|"liquidsoap:1234<br/>(no published port)"| pl["liquidsoap"]
         pl --> pi
     end
@@ -398,21 +398,19 @@ Because the app holds room state in memory, `task dev`'s hot reload wipes the qu
 every source edit. The audio keeps playing regardless.
 
 **Two independent paths reach `app` in deploy, on purpose.** A LAN-only one through
-Traefik (`web_local` entrypoint, plain HTTP, `APP_HOSTNAME_LOCAL`, no certresolver — the
-same pattern [the traefik role](https://github.com/tsdaemon/theseus/tree/main/roles/services/traefik)
-this was built against uses for internal-only dashboards like Portainer), and a public one
-where a Cloudflare Tunnel (`cloudflared`, configured entirely outside this repo) terminates
-TLS at Cloudflare's edge and forwards straight to `app`'s published port on the NAS,
-bypassing Traefik. `APP_PUBLIC_URL` is whatever hostname that Tunnel presents — independent
-of `APP_HOSTNAME_LOCAL`, which only has to resolve on the LAN.
+Traefik's `web_secure` entrypoint (HTTPS, `APP_HOSTNAME_LOCAL`, see
+[the traefik role](https://github.com/tsdaemon/theseus/tree/main/roles/services/traefik)),
+and a public one where a Cloudflare Tunnel (`cloudflared`, configured entirely outside this
+repo) terminates TLS at Cloudflare's edge and forwards plain HTTP over loopback to Traefik's
+`web_cloudflare` entrypoint, where CrowdSec applies IP bans and a WAF. The public routers
+match `ICECAST_HOSTNAME`, so it must be the public hostname, the same one as in
+`APP_PUBLIC_URL`. `APP_HOSTNAME_LOCAL` only has to resolve on the LAN.
 
-**Why `app` and `icecast` both publish a host port, but `liquidsoap` doesn't.** The
-Cloudflare Tunnel needs a real host port to forward to for each of `app` and `icecast` (it
-can't discover containers the way Traefik does), and a natural Tunnel config routes both
-under one public hostname by path — `/radio.mp3` to Icecast's port, everything else to the
-app's — so browsers see one origin for both the UI and the stream, matching how
-`ICECAST_STREAM_URL` already gets embedded straight into the page. `liquidsoap` never
-needs one: nothing outside the compose network ever talks to it directly, `app` reaches it
+**One public hostname, split by path in Traefik.** `/radio.mp3` goes to Icecast, everything
+else to the app, so browsers see one origin for both the UI and the stream, matching how
+`ICECAST_STREAM_URL` already gets embedded straight into the page. The loopback host ports
+of `app` and `icecast` are left from when the Tunnel forwarded to them directly; Traefik
+reaches both by container IP. `liquidsoap` never needs one: nothing outside the compose network ever talks to it directly, `app` reaches it
 by service name (`liquidsoap:1234`), same as Traefik reaching `app` by container IP rather
 than a published port.
 

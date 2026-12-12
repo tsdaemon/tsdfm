@@ -140,8 +140,8 @@ liquidsoap, same as local) and `docker-compose.deploy.yml` (adds the `app` servi
 Traefik router labels, and a [Homepage](https://gethomepage.dev) dashboard widget showing
 the live listener count via `GET /api/stats`). `docker compose up` recreates only the
 services whose config or image changed, so a routine app-only deploy leaves liquidsoap
-and icecast — and the live stream — running. Icecast's audio port is still published
-directly rather than routed through Traefik — see `docs/architecture.md`.
+and icecast — and the live stream — running. The public site and stream go from the tunnel
+through Traefik (`web_cloudflare`) — see `docs/architecture.md`.
 
 ## Development
 

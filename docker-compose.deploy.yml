@@ -6,6 +6,13 @@ services:
       # host) needs no CORS. Set it only if the app is served from a different
       # origin than Icecast.
       ICECAST_CORS_ORIGIN: ${ICECAST_CORS_ORIGIN-}
+    labels:
+      # Public stream: Cloudflare Tunnel -> web_cloudflare (CrowdSec bans and WAF) -> here. Listener auth
+      # stays in Icecast. A longer rule wins over the app's, so only this path comes here.
+      traefik.enable: "true"
+      traefik.http.routers.tsdfm-stream-public.rule: "Host(`${ICECAST_HOSTNAME}`) && Path(`/radio.mp3`)"
+      traefik.http.routers.tsdfm-stream-public.entrypoints: "web_cloudflare"
+      traefik.http.services.tsdfm-stream.loadbalancer.server.port: "${ICECAST_PORT:-6491}"
 
   app:
     build: ./app
@@ -27,7 +34,7 @@ services:
       LIQUIDSOAP_PORT: 1234
       ICECAST_STREAM_URL: ${ICECAST_STREAM_URL}
       # Optional lossless mount behind the HQ toggle; unset hides the toggle. Needs its
-      # own tunnel route (/radio.flac → Icecast), same as /radio.mp3.
+      # own public Traefik path on icecast (/radio.flac), same as /radio.mp3.
       ICECAST_HQ_STREAM_URL: ${ICECAST_HQ_STREAM_URL:-}
       # Same key the icecast service reads; lets the app tag the <audio> element
       # for CORS. Unset for a same-origin deploy.
@@ -67,11 +74,15 @@ services:
     labels:
       # Discovered by the NAS's Traefik over the docker socket - no shared
       # network needed, see https://github.com/tsdaemon/theseus traefik role.
-      # LAN-only HTTPS name on web_secure (theseus's wildcard cert for the local domain); public HTTPS
-      # is Cloudflare's job (the Tunnel), not Traefik's.
+      # LAN-only HTTPS name on web_secure (theseus's wildcard cert for the local domain).
       traefik.enable: "true"
       traefik.http.routers.tsdfm.rule: "Host(`${APP_HOSTNAME_LOCAL}`)"
       traefik.http.routers.tsdfm.entrypoints: "web_secure"
+      traefik.http.routers.tsdfm.service: "tsdfm"
+      # Public name: Cloudflare terminates TLS, the Tunnel forwards to web_cloudflare on loopback.
+      traefik.http.routers.tsdfm-public.rule: "Host(`${ICECAST_HOSTNAME}`)"
+      traefik.http.routers.tsdfm-public.entrypoints: "web_cloudflare"
+      traefik.http.routers.tsdfm-public.service: "tsdfm"
       traefik.http.services.tsdfm.loadbalancer.server.port: "${APP_PORT:-6490}"
       # Homepage dashboard tile - queried over the same local route above, so
       # no extra port or network wiring is needed.
