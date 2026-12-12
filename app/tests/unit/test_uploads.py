@@ -75,7 +75,6 @@ async def test_room_plays_an_upload_without_telling_navidrome(store):
     fake = FakeLiquidsoap()
     room, _ = make_room(fake, uploads=store)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id=saved["id"]))
     assert fake.pushed[0][0] == store.uri(saved["id"])
     assert room.uploads_in_use() == {saved["id"]}

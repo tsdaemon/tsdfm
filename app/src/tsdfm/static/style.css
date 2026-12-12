@@ -598,13 +598,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 }
 .album-tracks li.flash, #search-results li.flash, #history-list li.flash { animation: row-flash 0.55s ease-out; }
 
-/* The same gesture, refused: queueing is DJ-only, so a non-DJ click flashes red
-   instead of quietly doing nothing. */
-@keyframes row-deny {
-  0%, 12% { background: color-mix(in srgb, var(--danger) 32%, transparent); }
-  100% { background: transparent; }
-}
-.album-tracks li.deny, #search-results li.deny, #history-list li.deny { animation: row-deny 0.55s ease-out; }
 #toast.deny { background: var(--danger); color: var(--danger-text); }
 #toast.deny::before { content: "✕"; }
 
@@ -625,7 +618,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) {
   #toast { transition: opacity 0.18s ease; transform: translate(-50%, 0); }
   .album-tracks li.flash, #search-results li.flash, #history-list li.flash { animation: none; }
-  .album-tracks li.deny, #search-results li.deny, #history-list li.deny { animation: none; }
   .queue-fly { display: none; }
 }
 /* Below this the third rail gets too cramped - drop it; the Radio room's own

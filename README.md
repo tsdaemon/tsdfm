@@ -57,7 +57,7 @@ task invite    # prints the link to share
 ```
 
 Open the printed link. You'll be asked for a display name once, then you're in the room.
-Hit **Step up to DJ**, search your library, and queue something.
+Search your library and queue something; everyone in the room can.
 
 For anything past your own machine — a server your friends can actually reach — see
 [Deploying](#deploying).

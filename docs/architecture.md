@@ -199,7 +199,7 @@ Design notes, each of which is a bug that was actually hit:
 
 ## Uploaded files
 
-The "Your file" tab lets a DJ queue an audio file from their own computer. `POST /api/upload`
+The "Your file" tab lets anyone queue an audio file from their own computer. `POST /api/upload`
 (`uploads.py`) takes the raw file, up to 60 MB, checks its content with mutagen and stores it
 in `uploads/` on the clips volume. It returns a normal track whose id is `upload:<name>`, and
 the browser queues it with the usual `queue_track`.
@@ -369,8 +369,9 @@ flowchart TB
 Consequences worth knowing:
 
 - A reload or dropped connection reconnects as the *same* person, so a disconnect
-  deliberately does **not** drop you from the DJ rotation or wipe your queue. Only an
-  explicit "step down" does that.
+  deliberately does **not** drop you from the rotation or wipe your queue, unless you stay
+  away for over two minutes. There is no DJ role: anyone in the room can queue, and the
+  first track puts them in the rotation.
 - Clearing browser data (or a different browser/device) makes you a new person who
   re-enters a name once. That's the honest cost of "no accounts, just a link".
 - Revoking one person means rotating `INVITE_TOKEN` for everyone — the tradeoff of a

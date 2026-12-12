@@ -223,10 +223,6 @@ function remainingNow() {
   return Math.max(0, np.remaining - (Date.now() - state.remainingAt) / 1000);
 }
 
-function isDj() {
-  return state.djs.some((d) => d.id === state.me.id);
-}
-
 function myQueue() {
   return state.djs.find((d) => d.id === state.me.id)?.queue || [];
 }
@@ -254,7 +250,7 @@ function render() {
   renderTheme();
   renderNowPlaying();
   renderNavStrip();
-  renderDjBooth();
+  renderQueues();
   renderMyQueue();
   renderListeners();
   renderHistory();
@@ -393,7 +389,7 @@ function renderNowPlaying() {
 
   if (!np) {
     title.textContent = "Nothing playing";
-    meta.textContent = "Step up to DJ and queue a track to get things started.";
+    meta.textContent = "Queue a track to get things started.";
     art.style.display = "none";
     liveDot.style.display = "none";
     pos.textContent = "";
@@ -456,16 +452,17 @@ function renderNavStrip() {
   $("nav-live-dot").hidden = !np.on_air;
 }
 
-function renderDjBooth() {
+function renderQueues() {
   const list = $("dj-list");
   list.innerHTML = "";
 
-  if (state.djs.length === 0) {
-    list.innerHTML = '<li class="meta">No one has stepped up to DJ yet.</li>';
+  const waiting = state.djs.filter((dj) => dj.queue.length > 0);
+  if (waiting.length === 0) {
+    list.innerHTML = '<li class="meta">Nothing is queued.</li>';
   }
 
   const lengths = {};
-  for (const dj of state.djs) {
+  for (const dj of waiting) {
     const li = document.createElement("li");
     li.className = "dj-entry";
 
@@ -474,29 +471,19 @@ function renderDjBooth() {
     header.textContent = `${dj.avatar} ${dj.name}${dj.online === false ? " (away)" : ""}`;
     li.appendChild(header);
 
-    if (dj.queue.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "meta";
-      empty.textContent = "— empty";
-      li.appendChild(empty);
-    } else {
-      const previously = memo.djQueueLengths[dj.id] || 0;
-      const trackList = document.createElement("ul");
-      trackList.className = "dj-track-list";
-      dj.queue.forEach((track, index) => {
-        const row = trackRow(track);
-        if (index >= previously) row.classList.add("enter");
-        trackList.appendChild(row);
-      });
-      li.appendChild(trackList);
-    }
+    const previously = memo.djQueueLengths[dj.id] || 0;
+    const trackList = document.createElement("ul");
+    trackList.className = "dj-track-list";
+    dj.queue.forEach((track, index) => {
+      const row = trackRow(track);
+      if (index >= previously) row.classList.add("enter");
+      trackList.appendChild(row);
+    });
+    li.appendChild(trackList);
     lengths[dj.id] = dj.queue.length;
     list.appendChild(li);
   }
   memo.djQueueLengths = lengths;
-
-  $("dj-toggle").textContent = isDj() ? "Step down" : "Step up to DJ";
-  $("queue-panel").style.display = isDj() ? "block" : "none";
 }
 
 // Both queue views (the Radio room's "Up next", the Library's right rail) draw
@@ -550,19 +537,12 @@ function renderQueueInto(list, memoKey, emptyText) {
 }
 
 function renderMyQueue() {
-  if (!isDj()) return;
   renderQueueInto($("my-queue-list"), "myQueueLength",
     "Nothing queued yet - search above and click a track to add it.");
 }
 
 function renderLibraryQueue() {
-  const list = $("library-queue-list");
-  if (!isDj()) {
-    list.innerHTML = '<li class="meta">Step up to DJ in the Radio room to start a queue.</li>';
-    memo.libQueueLength = 0;
-    return;
-  }
-  renderQueueInto(list, "libQueueLength", "Nothing queued yet - click a track to add it.");
+  renderQueueInto($("library-queue-list"), "libQueueLength", "Nothing queued yet - click a track to add it.");
 }
 
 function renderListeners() {
@@ -570,8 +550,8 @@ function renderListeners() {
     state.listeners.map((u) => `${u.avatar} ${u.name}`).join(", ") || "Just you.";
 }
 
-// Everything that's been on air, newest first. A DJ can click any row to drop it
-// back on their own queue (same click-to-queue contract as the library).
+// Everything that's been on air, newest first. Click any row to drop it
+// back on your own queue (same click-to-queue contract as the library).
 function renderHistory() {
   const list = $("history-list");
   const pageSize = HISTORY_PAGE_SIZE;
@@ -581,9 +561,8 @@ function renderHistory() {
   $("history-page").textContent = `Page ${state.historyPage + 1} of ${pages}`;
   $("history-prev").disabled = state.historyPage === 0;
   $("history-next").disabled = state.historyPage >= pages - 1;
-  const dj = isDj();
   // Keep the scroll position and focused rows intact during unrelated updates.
-  const key = JSON.stringify([entries, state.historyPage, dj, state.justQueued?.id]);
+  const key = JSON.stringify([entries, state.historyPage, state.justQueued?.id]);
   if (memo.historyKey === key) return;
   memo.historyKey = key;
   list.innerHTML = "";
@@ -601,7 +580,7 @@ function renderHistory() {
     if (state.justQueued?.id === h.navidrome_id) li.classList.add("flash");
     // An uploaded file is deleted once it has played, so there is nothing to queue again.
     const replayable = !h.navidrome_id?.startsWith("upload:");
-    if (dj && replayable) {
+    if (replayable) {
       li.classList.add("queueable");
       li.setAttribute("role", "button");
       li.title = "Add to your queue";
@@ -686,9 +665,8 @@ function renderUpload() {
   $("app").classList.toggle("upload-view", open);
   $("upload-panel").hidden = !open;
   $("upload-tab").setAttribute("aria-pressed", String(open));
-  $("upload-btn").disabled = state.upload.busy || !isDj();
-  $("upload-status").textContent = state.upload.busy ? "Uploading…"
-    : !isDj() ? "Step up to DJ in the Radio room first." : state.upload.status;
+  $("upload-btn").disabled = state.upload.busy;
+  $("upload-status").textContent = state.upload.busy ? "Uploading…" : state.upload.status;
   $("upload-error").textContent = state.upload.error;
 }
 
@@ -734,16 +712,10 @@ function libraryTrackRow(track) {
   const hint = document.createElement("span");
   hint.className = "track-add-hint";
   const queued = myQueue().some(t => t.id === track.id);
-  if (isDj()) {
-    row.classList.add("queueable");
-    hint.textContent = queued ? "✓ In queue" : "+ Queue";
-    row.setAttribute("role", "button");
-    row.setAttribute("aria-label", `Queue ${track.title}`);
-  } else {
-    hint.textContent = queued ? "✓ In queue" : "";
-  }
-  // Wired either way: queueTrack refuses a non-DJ visibly instead of the click
-  // landing on nothing at all.
+  row.classList.add("queueable");
+  hint.textContent = queued ? "✓ In queue" : "+ Queue";
+  row.setAttribute("role", "button");
+  row.setAttribute("aria-label", `Queue ${track.title}`);
   row.addEventListener("click", () => queueTrack(track, row));
   row.append(duration, hint);
   return row;
@@ -758,7 +730,7 @@ function renderLibrary() {
   $("library-tab").setAttribute("aria-pressed", String(browsing));
   $("library-query").value = state.libraryDraft;
   // Keep album nodes stable during playback ticks, including keyboard focus.
-  const key = JSON.stringify([lib, isDj(), myQueue().map(t => t.id), state.justQueued?.id]);
+  const key = JSON.stringify([lib, myQueue().map(t => t.id), state.justQueued?.id]);
   if (memo.library === key) return;
   memo.library = key;
   const mode = lib.album ? "albumDetail"
@@ -786,7 +758,7 @@ function renderLibrary() {
   let status = "";
   if (lib.loading) status = "Loading…";
   else if (mode === "albumDetail")
-    status = isDj() ? "Choose songs to add to your queue." : "Step up in the Radio room to queue songs.";
+    status = "Choose songs to add to your queue.";
   else if (mode === "songList")
     status = !lib.songs.length ? (lib.loaded ? "No songs found." : "")
       : lib.query ? `${lib.songs.length} song${lib.songs.length === 1 ? "" : "s"} matching “${lib.query}”`
@@ -1106,20 +1078,8 @@ function sendChat() {
   input.value = "";
 }
 
-// Queueing is DJ-only. Refuse a non-DJ click visibly here rather than letting it
-// reach a server that silently drops it - that read as a successful add.
-function denyQueue(rowEl) {
-  showToast("Only DJs can queue - step up in the DJ booth", "deny");
-  if (!rowEl) return;
-  rowEl.classList.remove("deny");
-  void rowEl.offsetWidth;  // restart the animation when the same row is clicked again
-  rowEl.classList.add("deny");
-  setTimeout(() => rowEl.classList.remove("deny"), 600);
-}
-
 let justQueuedTimer = null;
 function queueTrack(track, rowEl) {
-  if (!isDj()) return denyQueue(rowEl);
   send({ type: "queue_track", ...track });
   showToast(`Added “${track.title}” to your queue`);
   if (rowEl) flyFromRow(rowEl, track);
@@ -1180,7 +1140,7 @@ async function runSearch() {
   });
 }
 
-// For the odd track the library lacks: store the DJ's own file, then queue it like any other.
+// For the odd track the library lacks: store the listener's own file, then queue it like any other.
 async function uploadFile(file) {
   // Checked here too: Cloudflare cuts off anything over 100 MB itself, after a long upload
   // and without our error message.
@@ -1485,7 +1445,6 @@ $("library-back").addEventListener("click", () => {
     : { ...lib, artist: null, albums: [], loading: false, error: "" } });
 });
 
-$("dj-toggle").addEventListener("click", () => send({ type: isDj() ? "step_down" : "step_up" }));
 $("skip-btn").addEventListener("click", () => send({ type: "vote_skip" }));
 $("like-btn").addEventListener("click", () => send({ type: "vote_like" }));
 $("fav-btn").addEventListener("click", () => send({ type: "toggle_favorite" }));

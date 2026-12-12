@@ -66,8 +66,8 @@ Each of these looks like it could be simpler. Each was a bug that took real debu
    the control channel fails; the sync loop then holds its last known state. Returning an
    empty answer instead makes a dropped socket read as "the track ended".
 5. **`remove_user` deliberately leaves `dj_order` / `dj_queues` intact.** Identity is
-   stable across reloads, so a dropped connection must not cost someone their DJ slot or
-   queue. Only an explicit `step_down` clears them.
+   stable across reloads, so a dropped connection must not cost someone their slot in the
+   rotation or queue. There is no DJ role: anyone queues, and the first track puts them in.
 6. **The countdown comes from Liquidsoap, never from `track.duration`.** Navidrome's
    duration is the progress bar's *total* only. If it's wrong the bar is wrong, but
    playback stays correct — that separation is the whole point.

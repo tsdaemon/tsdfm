@@ -6,25 +6,16 @@ from tsdfm import state
 from tsdfm.state import User
 
 
-async def test_step_up_registers_dj():
+async def test_anyone_in_the_room_can_queue():
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
+
+    await room.add_track("u1", track(title="OnAir"))
+    await room.add_track("u1", track(title="Next"))
+    await room.add_track("stranger", track())
 
     assert room.dj_order == ["u1"]
-    assert room.dj_queues["u1"] == []
-
-
-async def test_add_track_is_noop_for_non_dj():
-    """Queueing without stepping up silently does nothing - worth pinning down,
-    since it's an easy way to think the app is broken."""
-    room, _ = make_room()
-    await room.add_user(User(id="u1", name="Ann"))
-
-    await room.add_track("u1", track())
-
-    assert room.dj_queues == {}
-    assert room.now_playing is None
+    assert [t.title for t in room.dj_queues["u1"]] == ["Next"]
 
 
 async def test_now_playing_is_only_ever_observed_never_assumed():
@@ -34,7 +25,6 @@ async def test_now_playing_is_only_ever_observed_never_assumed():
     fake_ls = FakeLiquidsoap(cue_ticks=2)
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
 
     await room.add_track("u1", track(title="Queued"))
 
@@ -57,7 +47,6 @@ async def test_push_carries_an_id_we_can_correlate_with():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
 
     await room.add_track("u1", track(navidrome_id="abc"))
 
@@ -72,7 +61,6 @@ async def test_remaining_comes_from_liquidsoap_not_from_duration():
     fake_ls = FakeLiquidsoap(remaining=42.5)
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
 
     await room.add_track("u1", track(duration=5))  # duration is wildly wrong
     await room._sync_once()
@@ -85,7 +73,6 @@ async def test_track_ending_starts_the_next_one():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="First"))
     await room.add_track("u1", track(title="Second"))
     await room._sync_once()
@@ -104,7 +91,6 @@ async def test_rotation_alternates_between_djs():
     room, _ = make_room(fake_ls)
     for uid, name in [("u1", "Ann"), ("u2", "Bo")]:
         await room.add_user(User(id=uid, name=name))
-        await room.step_up(uid)
 
     await room.add_track("u1", track(title="Ann1"))
     await room.add_track("u2", track(title="Bo1"))
@@ -125,7 +111,6 @@ async def test_dj_with_empty_queue_is_skipped_in_rotation():
     room, _ = make_room(fake_ls)
     for uid in ["u1", "u2"]:
         await room.add_user(User(id=uid, name=uid))
-        await room.step_up(uid)
 
     # only u1 has anything queued, so it plays twice rather than stalling on u2
     await room.add_track("u1", track(title="A"))
@@ -145,7 +130,6 @@ async def test_unreachable_liquidsoap_holds_state_instead_of_clearing_it():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Playing"))
     await room._sync_once()
     assert room.now_playing["title"] == "Playing"
@@ -166,7 +150,6 @@ async def test_stale_pending_request_is_dropped_before_pushing():
     fake_ls = FakeLiquidsoap(stale=["99"])
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
 
     await room.add_track("u1", track(title="Ours"))
 
@@ -177,7 +160,6 @@ async def test_skip_moves_to_the_next_track():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="One"))
     await room.add_track("u1", track(title="Two"))
     await room._sync_once()
@@ -194,7 +176,6 @@ async def test_skip_needs_a_majority():
     room, _ = make_room(fake_ls)
     for uid in ["u1", "u2", "u3"]:
         await room.add_user(User(id=uid, name=uid))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Divisive"))
     await room._sync_once()
 
@@ -212,7 +193,6 @@ async def test_disconnect_keeps_dj_slot_and_queue():
     someone their place in the rotation or their queued tracks."""
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Playing"))
     await room.add_track("u1", track(title="Queued"))
 
@@ -228,7 +208,6 @@ async def test_disconnect_drops_dj_with_empty_queue():
     who isn't there."""
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
 
     await room.remove_user("u1")
 
@@ -242,7 +221,6 @@ async def test_disconnect_drops_dj_whose_only_track_is_on_air():
     track keeps playing since it's driven by current_rid, not the queue."""
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Playing"))
 
     await room.remove_user("u1")
@@ -254,7 +232,6 @@ async def test_disconnect_drops_dj_whose_only_track_is_on_air():
 async def test_offline_dj_stays_visible_with_their_name():
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann", avatar="🎧"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Playing"))
     await room.add_track("u1", track(title="Queued"))
 
@@ -273,7 +250,6 @@ async def test_away_dj_with_queue_is_reaped_after_grace(monkeypatch):
     monkeypatch.setattr(state, "DJ_GRACE_SECONDS", 0.0)
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Playing"))
     await room.add_track("u1", track(title="Queued"))
 
@@ -292,7 +268,6 @@ async def test_reconnect_within_grace_keeps_dj_and_queue(monkeypatch):
     monkeypatch.setattr(state, "DJ_GRACE_SECONDS", 0.05)
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Playing"))
     await room.add_track("u1", track(title="Queued"))
 
@@ -305,22 +280,9 @@ async def test_reconnect_within_grace_keeps_dj_and_queue(monkeypatch):
     assert not room._dj_reapers
 
 
-async def test_step_down_clears_queue():
-    room, _ = make_room()
-    await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
-    await room.add_track("u1", track())
-
-    await room.step_down("u1")
-
-    assert room.dj_order == []
-    assert "u1" not in room.dj_queues
-
-
 async def test_remove_track_by_index():
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="OnAir"))
     await room.add_track("u1", track(title="A"))
     await room.add_track("u1", track(title="B"))
@@ -333,7 +295,6 @@ async def test_remove_track_by_index():
 async def test_remove_track_ignores_bad_index():
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="OnAir"))
     await room.add_track("u1", track(title="Keep"))
 
@@ -345,7 +306,6 @@ async def test_remove_track_ignores_bad_index():
 async def test_move_track_reorders_queue():
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="OnAir"))
     for title in ("A", "B", "C"):
         await room.add_track("u1", track(title=title))
@@ -358,7 +318,6 @@ async def test_move_track_reorders_queue():
 async def test_move_track_ignores_out_of_range_and_noop():
     room, _ = make_room()
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="OnAir"))
     await room.add_track("u1", track(title="A"))
     await room.add_track("u1", track(title="B"))
@@ -384,7 +343,6 @@ async def test_like_vote_toggles():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track())
     await room._sync_once()
 
@@ -399,7 +357,6 @@ async def test_snapshot_exposes_queue_contents():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="OnAir"))
     await room.add_track("u1", track(title="Next", artist="Someone"))
     await room._sync_once()
@@ -423,7 +380,6 @@ async def test_played_tracks_land_in_history_when_they_end():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="First", navidrome_id="nd-1"))
     await room.add_track("u1", track(title="Second", navidrome_id="nd-2"))
     await room._sync_once()
@@ -444,7 +400,6 @@ async def test_skipped_track_is_still_recorded_as_played():
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
     await room.add_user(User(id="u2", name="Bo"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Divisive"))
     await room._sync_once()
 
@@ -456,7 +411,6 @@ async def test_skipped_track_is_still_recorded_as_played():
 
 async def _play_one(room, fake_ls, **track_kw):
     """Cue a single track, put it on air, then play it out."""
-    await room.step_up("u1")
     await room.add_track("u1", track(**track_kw))
     await room._sync_once()
     fake_ls.finish_track()
@@ -467,7 +421,6 @@ async def test_a_like_moves_the_rating_immediately_not_at_the_end():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
 
@@ -490,7 +443,6 @@ async def test_taking_a_like_back_puts_the_rating_back():
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
     room.navidrome.ratings["nd-1"] = 2
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
 
@@ -508,7 +460,6 @@ async def test_every_vote_moves_the_rating_a_step():
     for uid in ("u1", "u2", "u3", "u4", "u5"):  # majority is 3, so two skips won't skip
         await room.add_user(User(id=uid, name=uid))
     room.navidrome.ratings["nd-1"] = 3
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
 
@@ -532,7 +483,6 @@ async def test_rating_is_clamped_to_the_scale():
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
     room.navidrome.ratings["nd-1"] = 5
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
 
@@ -560,7 +510,6 @@ async def test_voted_off_track_is_marked_down_per_vote_and_not_scrobbled():
     await room.add_user(User(id="u1", name="Ann"))
     await room.add_user(User(id="u2", name="Bo"))
     room.navidrome.ratings["nd-1"] = 4
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
 
@@ -577,7 +526,6 @@ async def test_toggle_favorite_stars_the_track_and_shows_in_snapshot():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
 
@@ -604,7 +552,6 @@ async def test_favorite_light_clears_when_the_room_goes_idle():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
     await room.toggle_favorite("u1")
@@ -625,7 +572,6 @@ async def test_votes_survive_a_reload_while_the_song_is_still_on_air(tmp_path):
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls, state_path=path)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
     await room.vote_like("u1")
@@ -647,7 +593,6 @@ async def test_room_tracks_its_own_play_and_like_counts():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
 
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room._sync_once()
@@ -670,7 +615,6 @@ async def test_a_voted_off_track_still_counts_as_a_play():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-9"))
     await room._sync_once()
 
@@ -683,7 +627,6 @@ async def test_favorite_clears_when_the_next_track_starts():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(navidrome_id="nd-1"))
     await room.add_track("u1", track(navidrome_id="nd-2"))
     await room._sync_once()

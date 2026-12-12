@@ -14,7 +14,6 @@ async def _room_with_two_tracks(studio, enabled=True):
     fake_ls = FakeLiquidsoap()
     room, casts = make_room(fake_ls, dj_break=studio)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="First", navidrome_id="first"))
     await room.add_track("u1", track(title="Second", navidrome_id="second"))
     room.dj_breaks_enabled = enabled
@@ -71,7 +70,7 @@ async def test_break_airs_in_the_gap_then_the_next_track():
 
 async def test_break_prompt_carries_recent_chat_and_room_events():
     studio = FakeDjBreak()
-    room, _, _ = await _room_with_two_tracks(studio)   # u1 joins + steps up -> 2 events
+    room, _, _ = await _room_with_two_tracks(studio)   # -> "Ann joined"
     await room.add_user(User(id="u2", name="Bo"))       # -> "Bo joined"
     await room.chat("u1", "this one goes hard")
     await room.chat("u2", "no skip pls")
@@ -83,7 +82,6 @@ async def test_break_prompt_carries_recent_chat_and_room_events():
     assert [m["user"] for m in ctx["chat"]] == ["Ann", "Bo"]
     assert ctx["chat"][0]["text"] == "this one goes hard"
     assert "Ann joined" in ctx["events"]
-    assert "Ann stepped up to DJ" in ctx["events"]
     assert "Bo joined" in ctx["events"]
 
 
@@ -92,7 +90,6 @@ async def test_second_break_only_sees_activity_since_the_last_one():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls, dj_break=studio)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     for t in ("A", "B", "C"):
         await room.add_track("u1", track(title=t, navidrome_id=t.lower()))
     room.dj_breaks_enabled = True
@@ -139,7 +136,6 @@ async def test_no_break_before_the_last_song():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls, dj_break=studio)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="Only"))
     room.dj_breaks_enabled = True
 
@@ -171,7 +167,6 @@ async def test_every_n_spaces_breaks_out():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls, dj_break=studio)
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     for title in ("First", "Second", "Third"):
         await room.add_track("u1", track(title=title, navidrome_id=title.lower()))
     room.dj_breaks_enabled = True

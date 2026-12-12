@@ -31,7 +31,6 @@ async def test_queues_survive_a_restart(tmp_path):
     path = tmp_path / "state.json"
     room, _ = make_room(FakeLiquidsoap(), state_path=path)
     await room.add_user(User(id="u1", name="Ann", avatar="🎧"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="OnAir"))
     await room.add_track("u1", track(title="StillQueued", artist="Someone"))
 
@@ -111,7 +110,6 @@ async def test_resume_keeps_queues_when_liquidsoap_is_unreachable(tmp_path):
     path = tmp_path / "state.json"
     room, _ = make_room(FakeLiquidsoap(), state_path=path)
     await room.add_user(User(id="u1", name="Ann", avatar="🎧"))
-    await room.step_up("u1")
     await room.add_track("u1", track(title="OnAir"))
     await room.add_track("u1", track(title="StillQueued", artist="Someone"))
 
@@ -199,7 +197,6 @@ async def test_persistence_is_optional(tmp_path):
     """With no state_path the room just doesn't persist - used by most tests."""
     room, _ = make_room(FakeLiquidsoap())
     await room.add_user(User(id="u1", name="Ann"))
-    await room.step_up("u1")
     await room.add_track("u1", track())
 
     assert list(tmp_path.iterdir()) == []

@@ -177,7 +177,7 @@ class Room:
         return self.known.get(user_id, {}).get("avatar", "🙂")
 
     def _log_event(self, text: str) -> None:
-        """Record a one-line room event ("Ann joined", "Bo stepped up to DJ") for the
+        """Record a one-line room event ("Ann joined", "Bo left") for the
         DJ break prompt. Ephemeral - not persisted, not broadcast."""
         self.room_events.append({"text": text, "ts": time.time()})
         self.room_events = self.room_events[-20:]
@@ -273,8 +273,7 @@ class Room:
         #   - tracks still queued: start a grace timer and drop them (and the
         #     queue) if they haven't reconnected when it fires.
         # Anything already on air is driven by current_rid, not the queue, so it
-        # plays out either way. Only step_down drops a DJ instantly with tracks
-        # still waiting.
+        # plays out either way.
         name = self._name_of(user_id)
         was_here = user_id in self.users
         self.users.pop(user_id, None)
@@ -322,26 +321,12 @@ class Room:
         except Exception:
             logger.exception("DJ reaper for %s failed", user_id)
 
-    async def step_up(self, user_id: str):
-        if user_id in self.users and user_id not in self.dj_order:
-            self.dj_order.append(user_id)
-            self.dj_queues[user_id] = []
-            self._log_event(f"{self._name_of(user_id)} stepped up to DJ")
-            await self._publish()
-            await self._start_next()
-
-    async def step_down(self, user_id: str):
-        if user_id in self.dj_order:
-            name = self._name_of(user_id)
-            self.dj_order.remove(user_id)
-            self.dj_queues.pop(user_id, None)
-            self._cancel_dj_reaper(user_id)
-            self._log_event(f"{name} stepped down from DJ")
-            await self._publish()
-
     async def add_track(self, user_id: str, track: Track):
-        if user_id not in self.dj_order:
+        """Anyone in the room may queue. The first track puts them in the rotation."""
+        if user_id not in self.users:
             return
+        if user_id not in self.dj_order:
+            self.dj_order.append(user_id)
         self.dj_queues.setdefault(user_id, []).append(track)
         await self._publish()
         await self._start_next()

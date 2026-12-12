@@ -139,9 +139,6 @@ async def test_dj_flow_puts_a_real_track_on_air(stack_up, app_url, ws_url, invit
         await wait_for(ws, "you")
         await wait_for(ws, "state")
 
-        await ws.send(json.dumps({"type": "step_up"}))
-        await wait_for_state(ws, lambda s: any(d["id"] == CLIENT_ID for d in s["dj_order"]))
-
         await ws.send(json.dumps({"type": "queue_track", **track}))
         state = await wait_for_state(ws, lambda s: s["now_playing"] is not None)
 
@@ -153,35 +150,6 @@ async def test_dj_flow_puts_a_real_track_on_air(stack_up, app_url, ws_url, invit
         icecast = httpx.get(icecast_status_url, timeout=10).json()
         live_title = icecast["icestats"]["source"]["title"]
         assert track["title"] in live_title, f"icecast is playing {live_title!r}"
-    finally:
-        await ws.send(json.dumps({"type": "step_down"}))
-        await ws.close()
-
-
-async def test_queueing_without_stepping_up_is_ignored(stack_up, app_url, ws_url, invite_token):
-    results = httpx.get(f"{app_url}/api/search", params={"q": "the"}, timeout=20)
-    if results.status_code != 200 or not results.json():
-        pytest.skip("no navidrome results to queue")
-    track = results.json()[0]
-
-    lurker_id = f"{CLIENT_ID}-lurker"
-    ws = await join(ws_url, invite_token, client_id=lurker_id, name="lurker")
-    try:
-        await wait_for(ws, "you")
-        await wait_for(ws, "state")
-
-        await ws.send(json.dumps({"type": "queue_track", **track}))
-        await asyncio.sleep(2)
-
-        # a fresh connection's opening snapshot is the current room truth
-        observer = await join(ws_url, invite_token, client_id=f"{CLIENT_ID}-obs", name="observer")
-        try:
-            await wait_for(observer, "you")
-            state = await wait_for(observer, "state")
-        finally:
-            await observer.close()
-
-        assert all(d["id"] != lurker_id for d in state["dj_order"])
     finally:
         await ws.close()
 

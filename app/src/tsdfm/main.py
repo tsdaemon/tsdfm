@@ -393,11 +393,7 @@ async def ws_endpoint(websocket: WebSocket):
                 await websocket.send_json({"type": "error", "message": "Join first"})
                 continue
 
-            if mtype == "step_up":
-                await room.step_up(user_id)
-            elif mtype == "step_down":
-                await room.step_down(user_id)
-            elif mtype == "queue_track":
+            if mtype == "queue_track":
                 if is_upload(str(msg["id"])) and not uploads.exists(str(msg["id"])):
                     await websocket.send_json({
                         "type": "error", "message": "This file is no longer on the server - upload it again."})
