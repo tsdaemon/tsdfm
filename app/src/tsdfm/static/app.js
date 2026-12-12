@@ -790,7 +790,7 @@ function renderLibrary() {
     count.className = "artist-count";
     count.textContent = `${a.album_count} ${a.album_count === 1 ? "album" : "albums"}`;
     button.append(name, count);
-    button.addEventListener("click", () => loadArtist(a.id, a.name));
+    button.addEventListener("click", () => { pushNav(); loadArtist(a.id, a.name); });
     return button;
   }));
 
@@ -810,7 +810,7 @@ function renderLibrary() {
     const meta = document.createElement("small");
     meta.textContent = [album.year, `${album.song_count} tracks`].filter(Boolean).join(" · ");
     button.append(img, title, artist, meta);
-    button.addEventListener("click", () => loadAlbum(album.id));
+    button.addEventListener("click", () => { pushNav(); loadAlbum(album.id); });
     return button;
   }));
   $("song-list").replaceChildren(...lib.songs.map(libraryTrackRow));
@@ -834,7 +834,7 @@ function renderLibrary() {
     artist.type = "button";
     artist.className = "artist-link";
     artist.textContent = album.artist;
-    artist.addEventListener("click", () => loadArtist(album.artist_id, album.artist));
+    artist.addEventListener("click", () => { pushNav(); loadArtist(album.artist_id, album.artist); });
     meta.append(artist, ` · ${facts}`);
   } else meta.textContent = `${album.artist} · ${facts}`;
   info.append(title, meta);
@@ -1363,6 +1363,56 @@ async function startPlayback() {
   }
 }
 
+// ------------------------------------------------------------------ navigation
+//
+// Tabs, albums and artists each get a browser history entry, so Back and Forward work.
+// The URL names only the view (#library, #upload). What the library was showing is kept
+// in memory per entry, so going back is instant and Random keeps the same selection;
+// after a reload an entry opens its view afresh.
+
+const VIEW_HASH = { room: "", library: "#library", upload: "#upload" };
+const navSnapshots = new Map();  // entry id -> { view, library, libraryDraft }
+let navId = crypto.randomUUID();
+
+const viewFromUrl = () =>
+  Object.keys(VIEW_HASH).find(view => VIEW_HASH[view] && VIEW_HASH[view] === location.hash) || "room";
+
+function rememberNav() {
+  navSnapshots.set(navId, { view: state.view, library: state.library, libraryDraft: state.libraryDraft });
+}
+
+// Call before the change it records, so the current entry keeps what is on screen now.
+function pushNav(view = state.view) {
+  rememberNav();
+  navId = crypto.randomUUID();
+  history.pushState({ nav: navId }, "", location.pathname + location.search + VIEW_HASH[view]);
+}
+
+function showView(view) {
+  setState({ view });
+  if (view !== "library") return;
+  if (!state.library.loaded && !state.library.loading) loadAlbums();
+  if (!state.library.stats) fetchArtists(false);
+}
+
+function openView(view) {
+  if (view === state.view) return;
+  pushNav(view);
+  showView(view);
+}
+
+function onPopState(event) {
+  rememberNav();
+  navId = event.state?.nav || crypto.randomUUID();
+  const snapshot = navSnapshots.get(navId);
+  const view = snapshot?.view || viewFromUrl();
+  if (view !== "library" || !snapshot) return showView(view);
+  ++libraryRequest;  // whatever is still loading belongs to the entry we just left
+  const { artists, stats } = state.library;
+  setState({ view, libraryDraft: snapshot.libraryDraft, library: { ...snapshot.library, artists, stats } });
+  if (snapshot.library.loading) refreshLibrary();
+}
+
 // ---------------------------------------------------------------------- wiring
 
 $("history-prev").addEventListener("click", () => setState({ historyPage: state.historyPage - 1 }));
@@ -1400,14 +1450,11 @@ volumeSlider.addEventListener("input", () => {
   ensurePlaying();
 });
 
-$("room-tab").addEventListener("click", () => setState({ view: "room" }));
-$("upload-tab").addEventListener("click", () => setState({ view: "upload" }));
-$("nav-now-playing").addEventListener("click", () => setState({ view: "room" }));
-$("library-tab").addEventListener("click", () => {
-  setState({ view: "library" });
-  if (!state.library.loaded && !state.library.loading) loadAlbums();
-  if (!state.library.stats) fetchArtists(false);
-});
+$("room-tab").addEventListener("click", () => openView("room"));
+$("upload-tab").addEventListener("click", () => openView("upload"));
+$("nav-now-playing").addEventListener("click", () => openView("room"));
+$("library-tab").addEventListener("click", () => openView("library"));
+window.addEventListener("popstate", onPopState);
 $("library-query").addEventListener("input", event => setState({ libraryDraft: event.target.value }));
 $("library-search").addEventListener("submit", event => {
   event.preventDefault();
@@ -1417,7 +1464,7 @@ $("library-search").addEventListener("submit", event => {
 const libraryPager = () => isSongView(state.library.kind) ? loadSongs : loadAlbums;
 $("library-prev").addEventListener("click", () => libraryPager()({ offset: Math.max(0, state.library.offset - 48) }));
 $("library-next").addEventListener("click", () => libraryPager()({ offset: state.library.offset + 48 }));
-$("library-refresh").addEventListener("click", () => {
+function refreshLibrary() {
   const lib = state.library;
   if (lib.album) loadAlbum(lib.album.id);
   else if (lib.artist) loadArtist(lib.artist.id, lib.artist.name);
@@ -1426,8 +1473,10 @@ $("library-refresh").addEventListener("click", () => {
     setState({ library: { ...lib, loading: true, error: "" } });
     fetchArtists(true);
   } else loadAlbums();
-});
+}
+$("library-refresh").addEventListener("click", refreshLibrary);
 $("library-back").addEventListener("click", () => {
+  pushNav();
   ++libraryRequest;
   const lib = state.library;
   setState({ library: lib.album
@@ -1494,6 +1543,8 @@ async function establishSession() {
 
 async function bootstrap() {
   if (!(await establishSession())) return;
+  history.replaceState({ nav: navId }, "");
+  showView(viewFromUrl());
   startPlayback();
   loadLogHistory();
   if (!state.me.name) {
