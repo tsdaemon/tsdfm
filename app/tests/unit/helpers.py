@@ -140,7 +140,7 @@ class FakeDjBreak:
         )
 
 
-def make_room(liquidsoap=None, state_path=None, dj_break=None):
+def make_room(liquidsoap=None, state_path=None, dj_break=None, uploads=None):
     broadcasts = []
 
     async def broadcast(msg):
@@ -152,6 +152,7 @@ def make_room(liquidsoap=None, state_path=None, dj_break=None):
         broadcast=broadcast,
         state_path=state_path,
         dj_break=dj_break,
+        uploads=uploads,
     )
     return room, broadcasts
 

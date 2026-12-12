@@ -524,7 +524,10 @@ h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: upp
 #nav-live-dot { flex-shrink: 0; margin-right: 0; }
 
 #app.library-view { max-width: 1400px; grid-template-columns: minmax(0, 1fr); }
-.library-view #room-main, .library-view #room-sidebar { display: none !important; }
+.library-view #room-main, .library-view #room-sidebar, .upload-view #room-main, .upload-view #room-sidebar { display: none !important; }
+#upload-panel { grid-column: 1 / -1; max-width: 640px; line-height: 1.5; }
+.upload-steps { padding-left: 22px; }
+.upload-steps li { margin-bottom: 10px; }
 #library-panel { display: grid; grid-template-columns: 180px minmax(0, 1fr) 264px; gap: 24px; min-height: 60vh; }
 #library-queue { min-width: 0; align-self: start; position: sticky; top: 16px; }
 #library-queue h2 { margin-bottom: 8px; }

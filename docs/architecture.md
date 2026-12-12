@@ -197,6 +197,17 @@ Design notes, each of which is a bug that was actually hit:
 - **Metadata parsing must tolerate CRLF.** Liquidsoap's telnet terminates lines with
   `\r\n`; a regex anchored to `"$` silently matches nothing against the real server.
 
+## Uploaded files
+
+The "Your file" tab lets a DJ queue an audio file from their own computer. `POST /api/upload`
+(`uploads.py`) takes the raw file, up to 60 MB, checks its content with mutagen and stores it
+in `uploads/` on the clips volume. It returns a normal track whose id is `upload:<name>`, and
+the browser queues it with the usual `queue_track`.
+
+Liquidsoap plays it by local path, like a break. It is never added to Navidrome: no scrobble,
+rating, star or room tally. The file is deleted once it has played; "Recently played" still
+lists it, but can't requeue it. Files that never played are swept on the next upload or start.
+
 ## DJ breaks
 
 An optional room-wide toggle (anyone in the room flips it, like the ★ button; persisted
@@ -489,6 +500,7 @@ app/                      uv project (src layout)
     state.py              Room: rotation, queues, votes, advance loop
     navidrome.py          Subsonic client: search, stream/cover URLs
     liquidsoap_control.py telnet client: push / skip / remaining
+    uploads.py            Files a DJ uploads: store, validate, prune
     dj_break.py           DJ breaks: OpenRouter script -> Piper voice -> WAV clip
     static/               the whole frontend (vanilla JS, no build step)
   tests/unit/             fast, no services

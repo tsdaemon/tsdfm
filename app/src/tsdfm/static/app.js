@@ -203,6 +203,7 @@ const state = {
   libraryDraft: "",
   library: { kind: "random", query: "", offset: 0, albums: [], album: null, songs: [], artists: [], artist: null, stats: null, loading: false, loaded: false, error: "" },
   search: { status: "", error: "", results: [] },
+  upload: { busy: false, status: "", error: "" },
   toast: null,          // { text } - transient confirmation, cleared on a timer
   justQueued: null,     // { id } - row to flash after a queue action; cleared on a timer
 };
@@ -259,6 +260,7 @@ function render() {
   renderChat();
   renderLogs();
   renderSearch();
+  renderUpload();
   renderVotes();
   renderDjBreaks();
   renderHq();
@@ -438,12 +440,12 @@ function renderNowPlaying() {
   fill.style.width = `${Math.min(100, (elapsed / duration) * 100)}%`;
 }
 
-// The Library view drops the full On Air panel, so what's playing collapses to a
+// Every view but the Radio room drops the full On Air panel, so what's playing collapses to a
 // one-liner in the nav bar. It doubles as a shortcut back to the Radio room.
 function renderNavStrip() {
   const strip = $("nav-now-playing");
   const np = state.nowPlaying;
-  const show = state.view === "library" && Boolean(np);
+  const show = state.view !== "room" && Boolean(np);
   strip.hidden = !show;
   if (!show) return;
   setArt($("nav-np-art"), np.art_url);
@@ -596,7 +598,9 @@ function renderHistory() {
     const li = trackRow(track);
     li.classList.add("history-row");
     if (state.justQueued?.id === h.navidrome_id) li.classList.add("flash");
-    if (dj) {
+    // An uploaded file is deleted once it has played, so there is nothing to queue again.
+    const replayable = !h.navidrome_id?.startsWith("upload:");
+    if (dj && replayable) {
       li.classList.add("queueable");
       li.setAttribute("role", "button");
       li.title = "Add to your queue";
@@ -608,7 +612,7 @@ function renderHistory() {
       add.innerHTML = ICONS.plus;
       li.appendChild(add);
     }
-    li.addEventListener("click", () => queueTrack(track, li));
+    if (replayable) li.addEventListener("click", () => queueTrack(track, li));
     list.appendChild(li);
   }
   if (memo.historyPage !== state.historyPage) list.scrollTop = 0;
@@ -676,6 +680,17 @@ function renderLogs() {
   memo.logCount = state.logs.length;
 }
 
+function renderUpload() {
+  const open = state.view === "upload";
+  $("app").classList.toggle("upload-view", open);
+  $("upload-panel").hidden = !open;
+  $("upload-tab").setAttribute("aria-pressed", String(open));
+  $("upload-btn").disabled = state.upload.busy || !isDj();
+  $("upload-status").textContent = state.upload.busy ? "Uploading…"
+    : !isDj() ? "Step up to DJ in the Radio room first." : state.upload.status;
+  $("upload-error").textContent = state.upload.error;
+}
+
 function renderSearch() {
   $("search-status").textContent = state.search.status;
   $("search-error").textContent = state.search.error;
@@ -738,7 +753,7 @@ function renderLibrary() {
   const browsing = state.view === "library";
   $("app").classList.toggle("library-view", browsing);
   $("library-panel").hidden = !browsing;
-  $("room-tab").setAttribute("aria-pressed", String(!browsing));
+  $("room-tab").setAttribute("aria-pressed", String(state.view === "room"));
   $("library-tab").setAttribute("aria-pressed", String(browsing));
   $("library-query").value = state.libraryDraft;
   // Keep album nodes stable during playback ticks, including keyboard focus.
@@ -948,8 +963,9 @@ function renderVotes() {
   $("skip-needed").textContent = state.votes.skipNeeded;
   $("like-count").textContent = state.votes.like;
   const fav = $("fav-btn");
-  // Favouriting is a Navidrome track property - meaningless during a DJ break.
-  fav.hidden = state.nowPlaying?.kind === "break";
+  // Favouriting is a Navidrome track property - meaningless for a DJ break or an upload.
+  fav.hidden = state.nowPlaying?.kind === "break"
+    || Boolean(state.nowPlaying?.navidrome_id?.startsWith("upload:"));
   fav.classList.toggle("active", state.favorited);
   fav.setAttribute("aria-pressed", state.favorited ? "true" : "false");
 }
@@ -1161,6 +1177,21 @@ async function runSearch() {
       results: body,
     },
   });
+}
+
+// For the odd track the library lacks: store the DJ's own file, then queue it like any other.
+async function uploadFile(file) {
+  setState({ upload: { busy: true, status: "", error: "" } });
+  try {
+    const resp = await fetch(`/api/upload?name=${encodeURIComponent(file.name.slice(-300))}`,
+      { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+    const body = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(body.error || `Upload failed (${resp.status})`);
+    setState({ upload: { busy: false, status: `“${body.title}” is in your queue.`, error: "" } });
+    queueTrack(body);
+  } catch (err) {
+    setState({ upload: { busy: false, status: "", error: err.message } });
+  }
 }
 
 async function loadLogHistory() {
@@ -1400,6 +1431,7 @@ volumeSlider.addEventListener("input", () => {
 });
 
 $("room-tab").addEventListener("click", () => setState({ view: "room" }));
+$("upload-tab").addEventListener("click", () => setState({ view: "upload" }));
 $("nav-now-playing").addEventListener("click", () => setState({ view: "room" }));
 $("library-tab").addEventListener("click", () => {
   setState({ view: "library" });
@@ -1448,6 +1480,12 @@ $("chat-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") sendChat();
 });
 $("search-btn").addEventListener("click", runSearch);
+$("upload-btn").addEventListener("click", () => $("upload-input").click());
+$("upload-input").addEventListener("change", (e) => {
+  const [file] = e.target.files;
+  e.target.value = "";  // so picking the same file again still fires
+  if (file) uploadFile(file);
+});
 $("search-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") runSearch();
 });

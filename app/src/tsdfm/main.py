@@ -21,6 +21,7 @@ from tsdfm.dj_break import DjBreakStudio
 from tsdfm.liquidsoap_control import LiquidsoapControl
 from tsdfm.navidrome import NavidromeClient
 from tsdfm.state import Room, Track, User
+from tsdfm.uploads import UploadRejected, UploadStore, is_upload
 from tsdfm.auth import COOKIE, MAX_AGE, issue_session, valid_session, session_from_cookie
 
 # Only fills gaps in os.environ, so docker-compose's own environment values always win.
@@ -203,6 +204,9 @@ dj_break = DjBreakStudio(
 if not dj_break.enabled:
     logger.info("DJ breaks disabled: set OPENROUTER_API_KEY to enable them")
 
+# On the same volume as the break clips; a subfolder, so the break sweep leaves it alone.
+uploads = UploadStore(DJ_BREAK_CACHE_DIR / "uploads", f"{DJ_BREAK_CLIPS_DIR.rstrip('/')}/uploads")
+
 active_sockets: dict[str, WebSocket] = {}
 
 
@@ -219,7 +223,7 @@ async def broadcast(message: dict):
 
 room = Room(
     liquidsoap=liquidsoap, navidrome=navidrome, broadcast=broadcast, state_path=STATE_PATH,
-    dj_break=dj_break,
+    dj_break=dj_break, uploads=uploads,
 )
 
 
@@ -260,6 +264,19 @@ async def search(q: str):
     except Exception as exc:
         logger.error("Search failed for %r: %s", q, exc)
         return JSONResponse({"error": str(exc)}, status_code=502)
+
+
+@app.post("/api/upload")
+async def upload(request: Request, name: str = Query(default="", max_length=300)):
+    """The request body is the file itself. Only stores it; queueing is the usual
+    queue_track message, with the track returned here."""
+    await asyncio.to_thread(uploads.prune, room.uploads_in_use())
+    try:
+        track = await uploads.save(request.stream(), name)
+    except UploadRejected as exc:
+        return JSONResponse({"error": str(exc)}, status_code=exc.status)
+    logger.info("Uploaded %r by %s", track["title"], track["artist"])
+    return track
 
 
 @app.get("/api/songs")
@@ -380,6 +397,10 @@ async def ws_endpoint(websocket: WebSocket):
             elif mtype == "step_down":
                 await room.step_down(user_id)
             elif mtype == "queue_track":
+                if is_upload(str(msg["id"])) and not uploads.exists(str(msg["id"])):
+                    await websocket.send_json({
+                        "type": "error", "message": "This file is no longer on the server - upload it again."})
+                    continue
                 track = Track(
                     navidrome_id=msg["id"],
                     title=msg.get("title", "Unknown"),

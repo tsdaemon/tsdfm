@@ -32,6 +32,7 @@
       <img class="brand-logo" src="/static/logo.png?v={{ asset_version }}" alt="tsdfm" width="32" height="32" />
       <button id="room-tab" type="button" aria-pressed="true">Radio room</button>
       <button id="library-tab" type="button" aria-pressed="false">Library</button>
+      <button id="upload-tab" type="button" aria-pressed="false">Your file</button>
       <button id="nav-now-playing" type="button" hidden title="Back to the Radio room">
         <span class="live-dot" id="nav-live-dot" hidden></span>
         <img id="nav-np-art" alt="" />
@@ -178,6 +179,25 @@
         <h2>Your queue</h2>
         <ul id="library-queue-list"></ul>
       </aside>
+    </section>
+    <section id="upload-panel" hidden aria-label="Play your own file">
+      <h1>Play your own file</h1>
+      <p class="meta">For a song the library doesn't have, such as one from YouTube.</p>
+      <ol class="upload-steps">
+        <li>Step up to DJ in the Radio room.</li>
+        <li>Get the song onto your computer as an audio file. For a YouTube video, paste its
+          link into any “YouTube to MP3” converter and download the MP3. These sites are full of
+          ads: ignore the pop-ups, install nothing, and make sure the file ends in
+          <code>.mp3</code>.</li>
+        <li>Name it <code>Artist - Title.mp3</code> if you want a neat name on air.</li>
+        <li>Choose it below. It goes to the end of your queue and plays for everyone.</li>
+      </ol>
+      <button id="upload-btn" type="button">Choose file</button>
+      <input id="upload-input" type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.flac,.wav" hidden />
+      <p id="upload-status" class="meta" role="status"></p>
+      <p id="upload-error" class="error-text" role="alert"></p>
+      <p class="meta">mp3, m4a, ogg, opus, flac or wav, up to 60 MB. The file is not added to the
+        library: it is deleted once it has played, so to play it again, upload it again.</p>
     </section>
   </div>
 

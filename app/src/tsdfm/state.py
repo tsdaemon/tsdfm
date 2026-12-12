@@ -10,6 +10,7 @@ from uuid import uuid4
 from tsdfm.liquidsoap_control import LiquidsoapUnavailable
 from tsdfm.navidrome import local_art_url
 from tsdfm.persistence import load_state, save_state
+from tsdfm.uploads import is_upload
 
 logger = logging.getLogger("room")
 
@@ -78,6 +79,7 @@ class Room:
         broadcast: Callable[[dict], Awaitable[None]],
         state_path: Optional[Path] = None,
         dj_break=None,
+        uploads=None,
     ):
         self.liquidsoap = liquidsoap
         self.navidrome = navidrome
@@ -86,6 +88,8 @@ class Room:
         # Optional DjBreakStudio. None (no OPENROUTER_API_KEY, or a test) just means the
         # feature never fires - the UI toggle still works.
         self.dj_break = dj_break
+        # UploadStore: turns an "upload:..." track id into a path liquidsoap can play.
+        self.uploads = uploads
 
         self.users: dict[str, User] = {}
         self.dj_order: list[str] = []
@@ -413,7 +417,8 @@ class Room:
 
             track_id = uuid4().hex
             rid = await self.liquidsoap.push(
-                self.navidrome.stream_url(track.navidrome_id),
+                self.uploads.uri(track.navidrome_id) if is_upload(track.navidrome_id)
+                else self.navidrome.stream_url(track.navidrome_id),
                 annotations={"tsdfm_id": track_id},
             )
             if rid is None:
@@ -467,6 +472,11 @@ class Room:
             }
         )
         self.play_history = self.play_history[-50:]
+        if is_upload(record["navidrome_id"]):
+            # A one-off: shown in the history, then gone. No tally, no replay.
+            if record["navidrome_id"] not in self.uploads_in_use():
+                self.uploads.delete(record["navidrome_id"])
+            return
 
         # like_votes is still populated here - both callers clear it afterwards.
         stats = self._track_stat(record["navidrome_id"])
@@ -477,7 +487,7 @@ class Room:
         """Register a finished play with Navidrome. Ratings are not touched here -
         they are pushed the moment a vote lands (see _nudge_rating). Runs detached;
         NavidromeClient swallows its own failures."""
-        if not record or not record.get("navidrome_id"):
+        if not record or not record.get("navidrome_id") or is_upload(record["navidrome_id"]):
             return
         await self.navidrome.scrobble(record["navidrome_id"], played_at=time.time())
 
@@ -759,7 +769,14 @@ class Room:
             await asyncio.sleep(SYNC_INTERVAL)
 
     def _on_air_id(self) -> Optional[str]:
-        return (self.current_record or {}).get("navidrome_id")
+        """Navidrome's id for what is on air; None for a break or an uploaded file."""
+        song_id = (self.current_record or {}).get("navidrome_id")
+        return None if is_upload(song_id) else song_id
+
+    def uploads_in_use(self) -> set[str]:
+        ids = {t.navidrome_id for queue in self.dj_queues.values() for t in queue}
+        ids.add((self.current_record or {}).get("navidrome_id"))
+        return {i for i in ids if is_upload(i)}
 
     async def vote_skip(self, user_id: str):
         if not self.now_playing or user_id not in self.users:
@@ -791,10 +808,10 @@ class Room:
     async def toggle_favorite(self, user_id: str):
         """Star / unstar the track on air in Navidrome. Any listener can flip it;
         it's a property of the track, not a tally, so there is no per-user state."""
-        if not self.now_playing or user_id not in self.users or not self.current_record:
+        song_id = self._on_air_id()
+        if not self.now_playing or user_id not in self.users or not song_id:
             return
         self.favorited = not self.favorited
-        song_id = self.current_record["navidrome_id"]
         if self.favorited:
             self._track_stat(song_id)["favorites"] += 1
         self._spawn(self.navidrome.star(song_id, self.favorited))
@@ -934,6 +951,8 @@ class Room:
             pass
 
         self._sweep_break_cache()
+        if self.uploads:
+            self.uploads.prune(self.uploads_in_use())
 
     def start(self) -> None:
         if self._sync_task is None or self._sync_task.done():
