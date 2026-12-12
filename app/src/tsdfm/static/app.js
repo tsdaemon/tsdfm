@@ -849,7 +849,15 @@ function renderLibrary() {
   const title = document.createElement("h2");
   title.textContent = album.name;
   const meta = document.createElement("p");
-  meta.textContent = [album.artist, album.year, `${album.tracks.length} tracks`, album.duration > 0 ? formatTime(album.duration) : ""].filter(Boolean).join(" · ");
+  const facts = [album.year, `${album.tracks.length} tracks`, album.duration > 0 ? formatTime(album.duration) : ""].filter(Boolean).join(" · ");
+  if (album.artist_id) {
+    const artist = document.createElement("button");
+    artist.type = "button";
+    artist.className = "artist-link";
+    artist.textContent = album.artist;
+    artist.addEventListener("click", () => loadArtist(album.artist_id, album.artist));
+    meta.append(artist, ` · ${facts}`);
+  } else meta.textContent = `${album.artist} · ${facts}`;
   info.append(title, meta);
   header.append(art, info);
   const tracks = document.createElement("ol");
@@ -894,9 +902,12 @@ function loadAlbum(id) {
   return libraryFetch(`/api/album?${new URLSearchParams({ id })}`, {}, body => ({ album: body }));
 }
 
+// Also reachable from an album in any view, so it switches to "By artist" itself:
+// that's where the back button leads.
 function loadArtist(id, name = "") {
+  setState({ libraryDraft: "" });
   return libraryFetch(`/api/artist?${new URLSearchParams({ id })}`,
-    { artist: { id, name }, album: null, albums: [] },
+    { kind: "alphabeticalByArtist", query: "", offset: 0, artist: { id, name }, album: null, albums: [] },
     body => ({ artist: { id: body.id, name: body.name }, albums: body.albums }));
 }
 

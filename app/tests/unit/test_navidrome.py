@@ -194,10 +194,11 @@ async def test_album_browsing_and_search_pagination(client):
 async def test_album_tracks_keep_long_duration_and_local_art(client):
     respx.get(f"{BASE}/rest/getAlbum").mock(return_value=httpx.Response(
         200, json={"subsonic-response": {"status": "ok", "album": {
-            "id": "a1", "name": "Record", "artist": "Band", "coverArt": "art1",
+            "id": "a1", "name": "Record", "artist": "Band", "artistId": "ar1", "coverArt": "art1",
             "song": [{"id": "s1", "title": "Long song", "duration": 665}],
         }}}))
     album = await client.album("a1")
+    assert album["artist_id"] == "ar1"
     assert album["tracks"][0] == {"id": "s1", "title": "Long song", "artist": "Band",
                                    "album": "Record", "duration": 665,
                                    "art_url": "/api/cover-art?id=art1&size=300"}

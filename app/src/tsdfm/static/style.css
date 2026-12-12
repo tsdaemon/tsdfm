@@ -549,6 +549,8 @@ h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: upp
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .album-header { display: flex; gap: 24px; align-items: center; margin: 20px 0; }
+.artist-link { background: none; border: none; border-radius: 2px; padding: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.artist-link:hover { background: none; color: var(--accent); }
 .album-header img { width: 180px; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 .album-tracks { list-style: none; padding: 0; }
 .album-tracks li { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid var(--border); border-radius: 6px; }

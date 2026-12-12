@@ -153,6 +153,7 @@ class NavidromeClient:
         data = await self._browse("getAlbum", id=album_id)
         album = data["album"]
         result = self._album_summary(album)
+        result["artist_id"] = album.get("artistId")
         result["tracks"] = [{
             "id": song["id"], "title": song.get("title", "Unknown"),
             "artist": song.get("artist", result["artist"]), "album": result["name"],
