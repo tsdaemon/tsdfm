@@ -199,7 +199,7 @@ const state = {
   hq: HQ_SUPPORTED && localStorage.getItem(HQ_KEY) === "1", // per-listener: lossless mount
   view: "room",
   libraryDraft: "",
-  library: { kind: "alphabeticalByName", query: "", offset: 0, albums: [], album: null, songs: [], artists: [], artist: null, stats: null, loading: false, loaded: false, error: "" },
+  library: { kind: "random", query: "", offset: 0, albums: [], album: null, songs: [], artists: [], artist: null, stats: null, loading: false, loaded: false, error: "" },
   search: { status: "", error: "", results: [] },
   toast: null,          // { text } - transient confirmation, cleared on a timer
   justQueued: null,     // { id } - row to flash after a queue action; cleared on a timer
