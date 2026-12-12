@@ -1182,6 +1182,15 @@ async function runSearch() {
 
 // For the odd track the library lacks: store the DJ's own file, then queue it like any other.
 async function uploadFile(file) {
+  // Checked here too: Cloudflare cuts off anything over 100 MB itself, after a long upload
+  // and without our error message.
+  const maxMb = Number($("upload-input").dataset.maxMb);
+  const mb = file.size / (1024 * 1024);
+  if (mb > maxMb) {
+    const error = `The file is too big: ${Math.ceil(mb)} MB, the limit is ${maxMb} MB. An MP3 is much smaller than FLAC or WAV.`;
+    setState({ upload: { busy: false, status: "", error } });
+    return;
+  }
   setState({ upload: { busy: true, status: "", error: "" } });
   try {
     const resp = await fetch(`/api/upload?name=${encodeURIComponent(file.name.slice(-300))}`,

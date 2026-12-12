@@ -240,6 +240,7 @@ async def index(request: Request):
             "hq_stream_url": ICECAST_HQ_STREAM_URL,
             "stream_cors": STREAM_CORS,
             "asset_version": ASSET_VERSION,
+            "upload_max_mb": uploads.max_file_bytes // (1024 * 1024),
         },
     )
 

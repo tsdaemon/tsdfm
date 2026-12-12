@@ -193,10 +193,10 @@
         <li>Choose it below. It goes to the end of your queue and plays for everyone.</li>
       </ol>
       <button id="upload-btn" type="button">Choose file</button>
-      <input id="upload-input" type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.flac,.wav" hidden />
+      <input id="upload-input" type="file" data-max-mb="{{ upload_max_mb }}" accept="audio/*,.mp3,.m4a,.ogg,.opus,.flac,.wav" hidden />
       <p id="upload-status" class="meta" role="status"></p>
       <p id="upload-error" class="error-text" role="alert"></p>
-      <p class="meta">mp3, m4a, ogg, opus, flac or wav, up to 60 MB. The file is not added to the
+      <p class="meta">mp3, m4a, ogg, opus, flac or wav, up to {{ upload_max_mb }} MB. The file is not added to the
         library: it is deleted once it has played, so to play it again, upload it again.</p>
     </section>
   </div>
