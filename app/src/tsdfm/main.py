@@ -95,7 +95,7 @@ OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY") or None
 OPENROUTER_URL = os.environ.get("OPENROUTER_URL", "https://openrouter.ai/api/v1")
 OPENROUTER_MODELS = [
     m.strip() for m in os.environ.get(
-        "OPENROUTER_MODELS", "openai/gpt-4o-mini,anthropic/claude-3.5-haiku"
+        "OPENROUTER_MODELS", "openai/gpt-4o-mini,anthropic/claude-haiku-5.5"
     ).split(",") if m.strip()
 ]
 PIPER_URL = os.environ.get("PIPER_URL", "http://localhost:5000")

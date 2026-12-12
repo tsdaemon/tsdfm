@@ -11,8 +11,13 @@ plays it by local path through the exact same `queue.push` path as a real track.
 failure here returns None and the room simply moves straight to the next song.
 """
 
+import array
+import asyncio
+import io
 import logging
+import math
 import re
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -166,6 +171,8 @@ class DjBreakStudio:
                         "model": model,
                         "max_tokens": 200,
                         "temperature": 0.9,
+                        # Reasoning would eat the small max_tokens and leave no line to speak.
+                        "reasoning": {"effort": "none"},
                         "messages": [
                             {"role": "system", "content": self._system_prompt()},
                             {"role": "user", "content": " ".join(lines)},
@@ -191,10 +198,41 @@ class DjBreakStudio:
                 resp.raise_for_status()
             if not resp.content:
                 raise ValueError("empty audio")
-            return resp.content
+            return await asyncio.to_thread(_louden, resp.content)
         except (httpx.HTTPError, ValueError) as exc:
             logger.warning("DJ break voice (Piper) failed: %s", type(exc).__name__)
             return None
+
+
+def _louden(audio: bytes, drive: float = 4.0) -> bytes:
+    """Bring the voice up to the level of the music. Piper's peaks already touch full scale
+    while its average sits ~7 dB under a modern master, so plain gain would clip: a level
+    follower evens the speech out first, then tanh rounds off what still sticks out.
+    Anything but 16-bit WAV comes back untouched."""
+    try:
+        with wave.open(io.BytesIO(audio)) as src:
+            params = src.getparams()
+            samples = array.array("h", src.readframes(params.nframes))
+    except (wave.Error, EOFError, ValueError):
+        return audio
+    if params.sampwidth != 2 or not samples:
+        return audio
+    attack = math.exp(-1 / (0.003 * params.framerate))
+    release = math.exp(-1 / (0.120 * params.framerate))
+    threshold, level, ceiling = 0.12, 0.0, 0.97
+    for i, sample in enumerate(samples):
+        x = sample / 32768
+        size = abs(x)
+        coef = attack if size > level else release
+        level = coef * level + (1 - coef) * size
+        if level > threshold:
+            x *= math.sqrt(threshold / level)  # 2:1
+        samples[i] = int(math.tanh(x * drive) * ceiling * 32767)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as dst:
+        dst.setparams(params)
+        dst.writeframes(samples.tobytes())
+    return out.getvalue()
 
 
 def _tidy(raw: str, max_words: int) -> str:

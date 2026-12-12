@@ -1,10 +1,15 @@
 """DjBreakStudio in isolation: the OpenRouter -> Piper -> file wiring, with both HTTP
 hops stubbed."""
 
+import array
+import io
+import math
+import wave
+
 import httpx
 import respx
 
-from tsdfm.dj_break import DjBreakStudio, _tidy
+from tsdfm.dj_break import DjBreakStudio, _louden, _tidy
 
 OR = "https://openrouter.test/api/v1"
 PIPER = "http://piper.test:5000"
@@ -143,3 +148,21 @@ def test_tidy_caps_a_runaway_response():
     long = " ".join(["word"] * 200)
     assert len(_tidy(long, 40).split()) <= 81
     assert _tidy('  "[laughs] hello there"  ', 40) == "hello there"
+
+
+def test_voice_is_made_louder_without_clipping():
+    rate = 22050
+    # Quiet speech-like tone with one loud syllable: the peak leaves no room for plain gain.
+    samples = [int((0.9 if rate < i < rate * 1.2 else 0.15) * 32767 * math.sin(i * 0.06))
+               for i in range(rate * 2)]
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setparams((1, 2, rate, 0, "NONE", "NONE"))
+        w.writeframes(array.array("h", samples).tobytes())
+    with wave.open(io.BytesIO(_louden(buf.getvalue()))) as r:
+        assert (r.getframerate(), r.getnframes()) == (rate, len(samples))
+        out = array.array("h", r.readframes(r.getnframes()))
+    quiet = slice(0, rate)
+    assert max(out[quiet]) > 2 * max(samples[quiet])
+    assert max(map(abs, out)) < 32767
+    assert _louden(b"not a wav") == b"not a wav"
