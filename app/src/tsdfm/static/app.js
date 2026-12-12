@@ -135,6 +135,7 @@ const NAME_KEY = "tsdfm_name";
 const AVATAR_KEY = "tsdfm_avatar";
 const THEME_KEY = "tsdfm_theme";
 const HQ_KEY = "tsdfm_hq";
+const VOLUME_KEY = "tsdfm_volume";
 
 // The lossless mount is offered only when the server configured one *and* this
 // browser can decode Ogg/FLAC from a stream - Safari can't, so it never sees the toggle.
@@ -1219,6 +1220,19 @@ let hiccupSinceTrackChange = false;
 let stallTimer = null;
 let userPaused = false;         // paused on purpose: nothing but the listener may restart the stream
 
+function setVolume(v) {
+  volumeSlider.value = String(v);
+  radioAudio.volume = v;
+  // Once the visualizer has tapped the element, `.volume` no longer reaches the
+  // speakers in any browser - this is what actually changes the level then.
+  window.tsdfmSetGain?.(v);
+}
+
+// Applied on load, so the slider and the actual level agree from the first second.
+// Without a saved level it's the slider's default from index.html.
+const savedVolume = parseFloat(localStorage.getItem(VOLUME_KEY));
+setVolume(savedVolume >= 0 && savedVolume <= 1 ? savedVolume : parseFloat(volumeSlider.defaultValue));
+
 function audioIsAudible() {
   // "Sound is reaching the listener" - all three have to be true. A blocked
   // autoplay leaves the element paused with muted still false, so checking
@@ -1412,19 +1426,16 @@ muteBtn.addEventListener("click", () => {
   // gesture makes an audible play() allowed, so this never needs a second click.
   radioAudio.muted = false;
   if (radioAudio.volume === 0) {
-    radioAudio.volume = 1;
-    volumeSlider.value = "1";
-    window.tsdfmSetGain?.(1);
+    setVolume(1);
+    localStorage.setItem(VOLUME_KEY, "1");
   }
   ensurePlaying();
 });
 
 volumeSlider.addEventListener("input", () => {
   const v = parseFloat(volumeSlider.value);
-  radioAudio.volume = v;
-  // Once the visualizer has tapped the element, `.volume` no longer reaches the
-  // speakers in any browser - this is what actually changes the level then.
-  window.tsdfmSetGain?.(v);
+  setVolume(v);
+  localStorage.setItem(VOLUME_KEY, String(v));
   // Dragging the slider up is an unambiguous "I want sound".
   if (v > 0) radioAudio.muted = false;
   ensurePlaying();
