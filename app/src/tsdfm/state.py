@@ -201,6 +201,11 @@ class Room:
                 }
                 for uid in self.dj_order
             ],
+            "up_next": [
+                {"title": t.title, "artist": t.artist, "art_url": t.art_url,
+                 "by": self._name_of(uid), "avatar": self._avatar_of(uid)}
+                for t, uid in self._play_order()
+            ],
             "now_playing": self.now_playing,
             "skip_votes": len(self.skip_votes),
             "skip_votes_needed": self._votes_needed(),
@@ -362,6 +367,17 @@ class Room:
                 self.current_dj_index = idx
                 return queue[0], dj_id
         return None, None
+
+    def _play_order(self) -> list[tuple[Track, str]]:
+        """Every queued track in the order _pick_next() will hand them over."""
+        queues = {uid: list(self.dj_queues.get(uid, [])) for uid in self.dj_order}
+        order, idx, n = [], self.current_dj_index, len(self.dj_order)
+        while any(queues.values()):
+            idx = (idx + 1) % n
+            uid = self.dj_order[idx]
+            if queues[uid]:
+                order.append((queues[uid].pop(0), uid))
+        return order
 
     def _peek_next(self):
         """What _pick_next() would hand over, without advancing the rotation. Used to

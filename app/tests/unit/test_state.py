@@ -106,6 +106,27 @@ async def test_rotation_alternates_between_djs():
     assert played == ["Ann1", "Bo1", "Ann2"]
 
 
+async def test_up_next_is_the_order_tracks_really_play_in():
+    fake = FakeLiquidsoap()
+    room, _ = make_room(fake)
+    for uid, titles in (("u1", ["A0", "A1", "A2", "A3"]), ("u2", ["B1"]), ("u3", ["C1", "C2"])):
+        await room.add_user(User(id=uid, name=uid))
+        for title in titles:
+            await room.add_track(uid, track(title=title))
+
+    promised = [(t["title"], t["by"]) for t in room.snapshot()["up_next"]]
+    # A0 is already on air, so the rotation goes on to u2.
+    assert [title for title, _ in promised] == ["B1", "C1", "A1", "C2", "A2", "A3"]
+
+    played = []
+    for _ in promised:
+        fake.finish_track()
+        await room._sync_once()
+        played.append((room.current_record["title"], room.current_record["dj_name"]))
+    assert played == promised
+    assert room.snapshot()["up_next"] == []
+
+
 async def test_dj_with_empty_queue_is_skipped_in_rotation():
     fake_ls = FakeLiquidsoap()
     room, _ = make_room(fake_ls)

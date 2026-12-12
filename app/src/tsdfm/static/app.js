@@ -191,6 +191,7 @@ const state = {
   nowPlaying: null,      // server's record, plus on_air/remaining
   remainingAt: 0,        // when `remaining` was received, for smooth local ticking
   djs: [],
+  upNext: [],
   listeners: [],
   chat: [],
   history: [],           // recently played, oldest first (as sent by the server)
@@ -233,7 +234,6 @@ function myQueue() {
 // instead of replaying every entrance on unrelated state changes. Never read by
 // anything outside render().
 const memo = {
-  djQueueLengths: {},
   myQueueLength: 0,
   libQueueLength: 0,
   chatCount: 0,
@@ -250,7 +250,7 @@ function render() {
   renderTheme();
   renderNowPlaying();
   renderNavStrip();
-  renderQueues();
+  renderUpNext();
   renderMyQueue();
   renderListeners();
   renderHistory();
@@ -452,38 +452,27 @@ function renderNavStrip() {
   $("nav-live-dot").hidden = !np.on_air;
 }
 
-function renderQueues() {
-  const list = $("dj-list");
+// Everyone's tracks in the order they will actually play; the server works it out.
+function renderUpNext() {
+  // Rebuilt only on change, or the countdown's renders would keep resetting the scroll.
+  const key = JSON.stringify(state.upNext);
+  if (memo.upNextKey === key) return;
+  memo.upNextKey = key;
+  const list = $("up-next-list");
   list.innerHTML = "";
-
-  const waiting = state.djs.filter((dj) => dj.queue.length > 0);
-  if (waiting.length === 0) {
+  if (state.upNext.length === 0) {
     list.innerHTML = '<li class="meta">Nothing is queued.</li>';
+    return;
   }
-
-  const lengths = {};
-  for (const dj of waiting) {
-    const li = document.createElement("li");
-    li.className = "dj-entry";
-
-    const header = document.createElement("div");
-    header.className = "dj-name";
-    header.textContent = `${dj.avatar} ${dj.name}${dj.online === false ? " (away)" : ""}`;
-    li.appendChild(header);
-
-    const previously = memo.djQueueLengths[dj.id] || 0;
-    const trackList = document.createElement("ul");
-    trackList.className = "dj-track-list";
-    dj.queue.forEach((track, index) => {
-      const row = trackRow(track);
-      if (index >= previously) row.classList.add("enter");
-      trackList.appendChild(row);
-    });
-    li.appendChild(trackList);
-    lengths[dj.id] = dj.queue.length;
+  for (const track of state.upNext) {
+    const li = trackRow(track);
+    const by = document.createElement("span");
+    by.className = "queued-by";
+    by.textContent = `${track.avatar} ${track.by}`;
+    li.appendChild(by);
+    li.title = `${track.artist} – ${track.title}`;
     list.appendChild(li);
   }
-  memo.djQueueLengths = lengths;
 }
 
 // Both queue views (the Radio room's "Up next", the Library's right rail) draw
@@ -1011,6 +1000,7 @@ async function connect() {
         nowPlaying: msg.now_playing,
         remainingAt: Date.now(),
         djs: msg.dj_order,
+        upNext: msg.up_next || [],
         listeners: msg.users,
         chat: msg.chat_history,
         history: msg.play_history || [],

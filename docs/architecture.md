@@ -277,6 +277,7 @@ stateDiagram-v2
 
 Each DJ has their own queue; playback round-robins between DJs rather than draining one
 person's queue first. A DJ with an empty queue is skipped rather than stalling the room.
+The room's "Up next" list is this merged order (`Room._play_order()`), not a list per person.
 
 ```mermaid
 flowchart LR

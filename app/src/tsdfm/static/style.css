@@ -405,13 +405,10 @@ h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: upp
 #hq-btn { background: transparent; color: var(--muted); border: 1px solid var(--border); flex-shrink: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
 #hq-btn.active { color: var(--accent); border-color: var(--accent); }
 
-#dj-list { list-style: none; margin: 0; padding: 0; }
-#dj-list li.dj-entry { padding: 8px 0; border-bottom: 1px solid var(--border); }
-.dj-name { font-weight: 600; margin-bottom: 4px; }
-
-.dj-track-list { list-style: none; margin: 0; padding: 0 0 0 8px; }
-.dj-track-list li { padding: 4px 0; display: flex; align-items: center; gap: 8px; }
-.dj-track-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+#up-next-list { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--muted) var(--panel); }
+#up-next-list li { padding: 4px 0; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+#up-next-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#up-next-list .queued-by { flex-shrink: 0; max-width: 40%; margin-left: auto; color: var(--muted); font-size: 12px; }
 
 #search-results { list-style: none; margin: 8px 0 0; padding: 0; max-height: 220px; overflow-y: auto; }
 #search-results li { padding: 6px 4px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; cursor: pointer; }
