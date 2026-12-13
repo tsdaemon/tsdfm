@@ -97,7 +97,7 @@ OPENROUTER_MODELS = [
     m.strip() for m in os.environ.get(
         "OPENROUTER_MODELS",
         "openai/gpt-6-luna,anthropic/claude-haiku-5.5,google/gemini-3.1-flash-lite,"
-        "x-ai/grok-4.3,mistralai/mistral-small-2603,deepseek/deepseek-v4.1-flash",
+        "mistralai/mistral-small-2603,deepseek/deepseek-v4.1-flash",
     ).split(",") if m.strip()
 ]
 PIPER_URL = os.environ.get("PIPER_URL", "http://localhost:5000")
