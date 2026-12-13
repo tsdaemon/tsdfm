@@ -39,6 +39,18 @@ DEFAULT_PROMPT = (
     "for word."
 )
 
+# Added to every prompt, a custom one included: the voice is Ukrainian, and the markup is
+# what `_spoken` reads. Latin letters would come out with a thick English accent.
+LANGUAGE_RULES = (
+    "Speak natural, conversational Ukrainian, whatever language the titles and the chat "
+    "are in. Write numbers and years as words. Every time you write anything in Latin "
+    "letters (a song, an artist, a listener's name), write it as {original|how it sounds "
+    "in Ukrainian letters}, for example: Це була {Drag|Дреґ} гурту {Placebo|Плесібо}, а "
+    "далі {AC/DC|Ей Сі Ді Сі}. The part after | is the English sound, never a translation: "
+    "{Black Sabbath|Блек Сабат} is right, {Black Sabbath|Чорний шабаш} is wrong. Leave "
+    "words already in Cyrillic as they are, without braces."
+)
+
 
 @dataclass
 class BreakClip:
@@ -116,7 +128,9 @@ class DjBreakStudio:
         text = await self._script(model, just_played, coming_up, context or {})
         if not text:
             return None
-        audio = await self._voice(text)
+        spoken = _spoken(text)
+        logger.info("DJ break spoken as (%s): %s", model, spoken)
+        audio = await self._voice(spoken)
         if not audio:
             return None
         try:
@@ -130,7 +144,7 @@ class DjBreakStudio:
         return BreakClip(
             path=f"{self.clips_dir}/{name}",
             local_path=str(local),
-            text=text,
+            text=_written(text),
             model=model,
         )
 
@@ -178,12 +192,15 @@ class DjBreakStudio:
                     },
                     json={
                         "model": model,
-                        "max_tokens": 200,
+                        "max_tokens": 400,
                         "temperature": 0.9,
                         # Reasoning would eat the small max_tokens and leave no line to speak.
                         "reasoning": {"effort": "none"},
                         "messages": [
-                            {"role": "system", "content": self._system_prompt()},
+                            {
+                                "role": "system",
+                                "content": f"{self._system_prompt()}\n\n{LANGUAGE_RULES}",
+                            },
                             {"role": "user", "content": " ".join(lines)},
                         ],
                     },
@@ -252,5 +269,23 @@ def _tidy(raw: str, max_words: int) -> str:
     text = re.sub(r"^[\[(][^\])]*[\])]\s*", "", text).strip()
     words = text.split()
     if len(words) > max_words * 2:
-        text = " ".join(words[: max_words * 2]).rstrip(",;:") + "."
+        text = " ".join(words[: max_words * 2])
+        text = re.sub(r"\{[^}]*$", "", text).rstrip(" ,;:") + "."  # cut inside a {a|b}
     return text
+
+
+_PRONOUNCED = re.compile(r"\{([^{}|]*)\|([^{}|]*)\}")
+
+
+def _written(text: str) -> str:
+    """The line as the chat shows it: {Placebo|Плесібо} -> Placebo."""
+    return re.sub(r"[{}]", "", _PRONOUNCED.sub(r"\1", text))
+
+
+def _spoken(text: str) -> str:
+    """The line as Piper gets it: {Placebo|Плесібо} -> Плесібо. Its Ukrainian phonemizer
+    reads most punctuation out loud by name ("відкриті лапки", "три крапки"), so only the
+    marks it treats as pauses stay."""
+    text = _PRONOUNCED.sub(r"\2", text).replace("&", " і ")
+    text = re.sub(r"…|\.{2,}", ".", re.sub(r"[ʼ’`]", "'", text))
+    return " ".join(re.sub(r"[^\w\s.,!?:;'%+–—-]|_", " ", text).split())

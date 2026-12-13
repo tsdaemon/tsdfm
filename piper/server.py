@@ -17,7 +17,7 @@ from flask import Flask, Response, request
 app = Flask(__name__)
 
 PIPER_BIN = "/opt/piper/piper"
-VOICE = os.environ.get("PIPER_VOICE", "en_US-lessac-medium")
+VOICE = os.environ.get("PIPER_VOICE", "uk_UA-oleksa-high")
 MODEL = f"/voices/{VOICE}.onnx"
 MAX_CHARS = 800
 

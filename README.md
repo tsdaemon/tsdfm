@@ -14,7 +14,7 @@ trick: there is one live stream and browsers tune into it.
 - **Genuinely synced** — one Icecast broadcast, so no drift between listeners
 - **Live chat** alongside the player
 - **Vote to skip** (majority of people in the room) and a like button
-- **DJ breaks** (optional) — a toggle in the UI puts a short AI-voiced line between songs,
+- **DJ breaks** (optional) — a toggle in the UI puts a short AI-voiced line in Ukrainian between songs,
   like a radio host with a joke or a fun fact about the last track, and it can react to
   recent chat or welcome someone who just joined. Script via OpenRouter (rotates models
   so you can compare them), voice via a local Piper container — no per-use cost. Off

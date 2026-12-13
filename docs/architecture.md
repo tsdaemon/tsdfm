@@ -237,6 +237,10 @@ It reuses the whole track machinery rather than adding a parallel path:
   (via **OpenRouter**, so several models can be rotated and compared — the model that
   answered is logged and shown in the room's chat), then **Piper** — a local,
   self-hosted container, no API key, no per-use cost — voices it to WAV.
+- **The DJ speaks Ukrainian.** The voice is Ukrainian (`PIPER_VOICE`), so the model writes
+  Latin names as `{Placebo|Плесібо}`: the chat shows the left part, Piper gets the right.
+  Quotes, ellipses, slashes and the like are dropped for Piper only, which reads them by name.
+  Changing the voice's language means changing `LANGUAGE_RULES` in `dj_break.py` too.
 - **The prompt gets room colour.** Alongside the two tracks, the script request carries
   what has happened *since the last break*: recent chat lines (with display names) and a
   short event log (joins, leaves, step-ups — `Room.room_events`). So enabling breaks

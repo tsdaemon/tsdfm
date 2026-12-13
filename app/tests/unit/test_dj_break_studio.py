@@ -10,7 +10,7 @@ import wave
 import httpx
 import respx
 
-from tsdfm.dj_break import DjBreakStudio, _louden, _tidy
+from tsdfm.dj_break import DjBreakStudio, _louden, _spoken, _tidy, _written
 
 OR = "https://openrouter.test/api/v1"
 PIPER = "http://piper.test:5000"
@@ -179,3 +179,29 @@ async def test_the_model_is_told_who_is_really_in_the_room(tmp_path):
     sent = json.loads(route.calls.last.request.content)["messages"][1]["content"]
     assert "The only listeners are: Ann, Bo." in sent
     assert "don't welcome anyone" in sent
+
+
+@respx.mock
+async def test_latin_names_are_shown_as_written_and_spoken_in_cyrillic(tmp_path):
+    line = "Це була «{Drag|Дреґ}» гурту {Placebo|Плесібо}, а далі {AC/DC|Ей Сі Ді Сі}!"
+    route = respx.post(f"{OR}/chat/completions").mock(return_value=httpx.Response(
+        200, json={"choices": [{"message": {"content": line}}]}))
+    piper = respx.post(f"{PIPER}/").mock(return_value=httpx.Response(200, content=b"wav"))
+    prompt = tmp_path / "prompt.txt"
+    prompt.write_text("Be brief.")
+    clip = await _studio(tmp_path, prompt_file=prompt).script_and_voice(
+        {"title": "Drag", "artist": "Placebo"}, None)
+    assert clip.text == "Це була «Drag» гурту Placebo, а далі AC/DC!"
+    assert piper.calls.last.request.content.decode() == (
+        "Це була Дреґ гурту Плесібо, а далі Ей Сі Ді Сі!")
+    # A custom prompt doesn't lose the language rules.
+    system = json.loads(route.calls.last.request.content)["messages"][0]["content"]
+    assert system.startswith("Be brief.") and "{Placebo|Плесібо}" in system
+
+
+def test_spoken_text_has_nothing_piper_would_name():
+    assert _spoken('"Цигарка" (наживо) / п\'ять & “шість”') == "Цигарка наживо п'ять і шість"
+    assert _spoken("Ну… зʼїж #5 — так...") == "Ну. з'їж 5 — так."
+    assert _spoken("без {пари") == _written("без {пари") == "без пари"
+    # The length cap never leaves half of a {written|spoken} pair.
+    assert _tidy("раз два {Black Sabbath|Блек Сабат}", 2) == "раз два."

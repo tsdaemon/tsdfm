@@ -12,7 +12,7 @@ FROM cgr.dev/chainguard/python:latest-dev AS build
 USER root
 
 ARG PIPER_VERSION=2023.11.14-2
-ARG PIPER_VOICE=en_US-lessac-medium
+ARG PIPER_VOICE=uk_UA-oleksa-high
 
 # pip and setuptools leave the venv: install-time tools only, and setuptools' CVEs would ship.
 RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir flask==3.0.3 \
@@ -37,7 +37,7 @@ RUN set -eux; \
     wget -q "${base}/${v}.onnx.json"
 
 FROM cgr.dev/chainguard/python:latest
-ARG PIPER_VOICE=en_US-lessac-medium
+ARG PIPER_VOICE=uk_UA-oleksa-high
 ENV PIPER_VOICE=${PIPER_VOICE}
 ENV LD_LIBRARY_PATH=/opt/piper
 COPY --from=build /venv /venv

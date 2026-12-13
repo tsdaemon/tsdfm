@@ -51,7 +51,7 @@ services:
     build:
       context: ./piper
       args:
-        PIPER_VOICE: ${PIPER_VOICE:-en_US-lessac-medium}
+        PIPER_VOICE: ${PIPER_VOICE:-uk_UA-oleksa-high}
     # Local text-to-speech for DJ breaks. Only the app talks to it; publish to the host
     # loopback so `task dev`'s host-run app can reach it (same rationale as liquidsoap's
     # telnet port). The deploy overlay drops this publish.
