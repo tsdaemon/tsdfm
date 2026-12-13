@@ -4,9 +4,11 @@ history. Generation is best-effort and off the sync loop.
 """
 
 import asyncio
+import time
 
 from helpers import FakeDjBreak, FakeLiquidsoap, drain, make_room, track
 
+from tsdfm import state
 from tsdfm.state import User
 
 
@@ -252,3 +254,28 @@ async def test_toggle_is_room_wide_and_survives_a_restart(tmp_path):
     room2, _ = make_room(state_path=state_file, dj_break=FakeDjBreak())
     await room2.resume()
     assert room2.dj_breaks_enabled is True
+
+
+async def test_a_reload_or_redeploy_is_not_a_new_arrival(tmp_path, monkeypatch):
+    path = tmp_path / "state.json"
+    room, _ = make_room(state_path=path)
+    ann = User(id="u1", name="Ann")
+    await room.add_user(ann)
+    assert [e["text"] for e in room.room_events] == ["Ann joined"]
+    room.room_events.clear()
+
+    await room.remove_user("u1")                # page reload
+    await room.add_user(ann)
+    assert room.room_events == []
+
+    restarted, _ = make_room(state_path=path)   # redeploy, hours into the session
+    real = time.time
+    monkeypatch.setattr(state.time, "time", lambda: real() + 5 * 3600)
+    await restarted.resume()
+    await restarted.add_user(ann)
+    assert restarted.room_events == []
+
+    await restarted.remove_user("u1")           # really gone, back the next day
+    monkeypatch.setattr(state.time, "time", lambda: real() + 24 * 3600)
+    await restarted.add_user(ann)
+    assert [e["text"] for e in restarted.room_events] == ["Ann left", "Ann joined"]

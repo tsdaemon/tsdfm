@@ -153,6 +153,15 @@ class DjBreakStudio:
         events = [e for e in (context.get("events") or []) if e]
         if events:
             lines.append("In the room just now: " + "; ".join(events) + ".")
+        else:
+            lines.append("Nobody has just joined or left, so don't welcome anyone.")
+        # Sent with every request, so it holds for a custom prompt file too. Without it the
+        # model made up a listener and welcomed her.
+        people = [p for p in (context.get("people") or []) if p]
+        lines.append(
+            f"The only listeners are: {', '.join(people) or 'unknown'}. "
+            "Never greet or mention any other listener."
+        )
         chat = [m for m in (context.get("chat") or []) if m.get("text")]
         if chat:
             lines.append("Recent chat:")

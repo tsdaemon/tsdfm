@@ -27,6 +27,10 @@ SYNC_INTERVAL = 1.0
 # doesn't sit in the rotation for hours holding a stale queue.
 DJ_GRACE_SECONDS = 120
 
+# Someone back within this time never really left: a page reload, a redeploy, a phone that
+# slept. The DJ should not welcome them again.
+RETURN_SECONDS = 15 * 60
+
 def _discrete(np: Optional[dict]) -> tuple:
     """The parts of now_playing worth a full state broadcast. The countdown changes
     every tick and must not, on its own, spam every client with a whole snapshot."""
@@ -176,10 +180,10 @@ class Room:
             return self.users[user_id].avatar
         return self.known.get(user_id, {}).get("avatar", "🙂")
 
-    def _log_event(self, text: str) -> None:
+    def _log_event(self, text: str, left: Optional[str] = None) -> None:
         """Record a one-line room event ("Ann joined", "Bo left") for the
         DJ break prompt. Ephemeral - not persisted, not broadcast."""
-        self.room_events.append({"text": text, "ts": time.time()})
+        self.room_events.append({"text": text, "ts": time.time(), "left": left})
         self.room_events = self.room_events[-20:]
 
     def snapshot(self) -> dict:
@@ -247,6 +251,7 @@ class Room:
                 "current_rid": self.current_rid,
                 "current_record": self.current_record,
                 "known": self.known,
+                "online": list(self.users),
                 "dj_breaks_enabled": self.dj_breaks_enabled,
             },
         )
@@ -261,10 +266,15 @@ class Room:
         # arrive - only note it as a "joined" when they weren't already connected.
         fresh = user.id not in self.users
         self.users[user.id] = user
-        self.known[user.id] = {"name": user.name, "avatar": user.avatar}
+        seen = self.known.get(user.id, {}).get("seen", 0)
+        self.known[user.id] = {"name": user.name, "avatar": user.avatar, "seen": time.time()}
         # They're back before the grace window closed - keep their booth slot.
         self._cancel_dj_reaper(user.id)
-        if fresh:
+        if fresh and time.time() - seen < RETURN_SECONDS:
+            # Nor should a break say they left.
+            self.room_events = [e for e in self.room_events
+                                if e["left"] != user.id]
+        elif fresh:
             self._log_event(f"{user.name} joined")
         await self._publish()
 
@@ -291,7 +301,8 @@ class Room:
                 self.dj_queues.pop(user_id, None)
                 self._cancel_dj_reaper(user_id)
         if was_here:
-            self._log_event(f"{name} left")
+            self.known[user_id]["seen"] = time.time()
+            self._log_event(f"{name} left", left=user_id)
         await self._publish()
 
     def _cancel_dj_reaper(self, user_id: str) -> None:
@@ -596,6 +607,7 @@ class Room:
                     if m.get("ts", 0) > since
                 ][-8:],
                 "events": [e["text"] for e in self.room_events if e["ts"] > since][-10:],
+                "people": [u.name for u in self.users.values()],
             }
             clip = await self.dj_break.script_and_voice(
                 {"title": just.get("title"), "artist": just.get("artist")},
@@ -882,6 +894,11 @@ class Room:
                 self.chat_history = saved.get("chat_history", [])
                 self.play_history = saved.get("play_history", [])
                 self.known = saved.get("known", {})
+                # Whoever was here when we went down is about to reconnect, not to join.
+                # Files from before "seen" existed get the benefit of the doubt.
+                for uid, person in self.known.items():
+                    if uid in saved.get("online", []) or "seen" not in person:
+                        person["seen"] = time.time()
                 self.favorited = saved.get("favorited", False)
                 self.dj_breaks_enabled = saved.get("dj_breaks_enabled", False)
                 self.track_stats = saved.get("track_stats", {})

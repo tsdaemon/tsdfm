@@ -3,6 +3,7 @@ hops stubbed."""
 
 import array
 import io
+import json
 import math
 import wave
 
@@ -99,7 +100,7 @@ async def test_chat_and_room_events_reach_the_prompt(tmp_path):
         {"title": "Song", "artist": "Band"},
         None,
         {
-            "events": ["Ann joined", "Bo stepped up to DJ"],
+            "events": ["Ann joined", "Bo left"],
             "chat": [{"user": "Ann", "text": "turn it up"}],
         },
     )
@@ -108,7 +109,7 @@ async def test_chat_and_room_events_reach_the_prompt(tmp_path):
 
     sent = json.loads(route.calls.last.request.content)
     user_msg = sent["messages"][-1]["content"]
-    assert "Ann joined; Bo stepped up to DJ." in user_msg
+    assert "Ann joined; Bo left." in user_msg
     assert "Ann: turn it up" in user_msg
 
 
@@ -166,3 +167,15 @@ def test_voice_is_made_louder_without_clipping():
     assert max(out[quiet]) > 2 * max(samples[quiet])
     assert max(map(abs, out)) < 32767
     assert _louden(b"not a wav") == b"not a wav"
+
+
+@respx.mock
+async def test_the_model_is_told_who_is_really_in_the_room(tmp_path):
+    route = respx.post(f"{OR}/chat/completions").mock(return_value=httpx.Response(
+        200, json={"choices": [{"message": {"content": "Nice one."}}]}))
+    respx.post(f"{PIPER}/").mock(return_value=httpx.Response(200, content=b"wav"))
+    await _studio(tmp_path).script_and_voice(
+        {"title": "X", "artist": "Y"}, None, {"people": ["Ann", "Bo"], "events": []})
+    sent = json.loads(route.calls.last.request.content)["messages"][1]["content"]
+    assert "The only listeners are: Ann, Bo." in sent
+    assert "don't welcome anyone" in sent
