@@ -400,7 +400,9 @@ h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: upp
   justify-content: center;
 }
 
-#volume-slider { flex: 1; min-width: 0; accent-color: var(--accent); }
+/* Without the text-field padding, or the thumb stops short of the track's ends. */
+#volume-slider { flex: 1; min-width: 0; margin: 0; padding: 0; border: none; background: transparent; accent-color: var(--accent); }
+#volume-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 /* HQ (lossless mount) - per-listener, dim until on, like the DJ breaks toggle. */
 #hq-btn { background: transparent; color: var(--muted); border: 1px solid var(--border); flex-shrink: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
 #hq-btn.active { color: var(--accent); border-color: var(--accent); }
