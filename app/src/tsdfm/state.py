@@ -779,8 +779,13 @@ class Room:
         ids.add((self.current_record or {}).get("navidrome_id"))
         return {i for i in ids if is_upload(i)}
 
-    async def vote_skip(self, user_id: str):
-        if not self.now_playing or user_id not in self.users:
+    def _is_over(self, track_id: Optional[str]) -> bool:
+        """Listeners hear a track seconds after it airs, so a vote can arrive for one that
+        has already ended. It must not count for the next."""
+        return track_id is not None and track_id != (self.current_record or {}).get("id")
+
+    async def vote_skip(self, user_id: str, track_id: Optional[str] = None):
+        if not self.now_playing or user_id not in self.users or self._is_over(track_id):
             return
         if user_id in self.skip_votes:
             return  # already counted; don't walk the rating down twice
@@ -791,8 +796,8 @@ class Room:
         if len(self.skip_votes) >= self._votes_needed():
             await self._skip_current()
 
-    async def vote_like(self, user_id: str):
-        if not self.now_playing or user_id not in self.users:
+    async def vote_like(self, user_id: str, track_id: Optional[str] = None):
+        if not self.now_playing or user_id not in self.users or self._is_over(track_id):
             return
         # Each vote moves the Navidrome rating as it happens, and taking a vote
         # back moves it straight back - so a misclick costs nothing.
@@ -806,11 +811,11 @@ class Room:
             self._spawn(self._nudge_rating(song_id, delta))
         await self._publish()
 
-    async def toggle_favorite(self, user_id: str):
+    async def toggle_favorite(self, user_id: str, track_id: Optional[str] = None):
         """Star / unstar the track on air in Navidrome. Any listener can flip it;
         it's a property of the track, not a tally, so there is no per-user state."""
         song_id = self._on_air_id()
-        if not self.now_playing or user_id not in self.users or not song_id:
+        if not self.now_playing or user_id not in self.users or not song_id or self._is_over(track_id):
             return
         self.favorited = not self.favorited
         if self.favorited:

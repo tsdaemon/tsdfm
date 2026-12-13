@@ -417,11 +417,11 @@ async def ws_endpoint(websocket: WebSocket):
                 if text:
                     await room.chat(user_id, text)
             elif mtype == "vote_skip":
-                await room.vote_skip(user_id)
+                await room.vote_skip(user_id, msg.get("track"))
             elif mtype == "vote_like":
-                await room.vote_like(user_id)
+                await room.vote_like(user_id, msg.get("track"))
             elif mtype == "toggle_favorite":
-                await room.toggle_favorite(user_id)
+                await room.toggle_favorite(user_id, msg.get("track"))
             elif mtype == "toggle_dj_breaks":
                 await room.toggle_dj_breaks(user_id)
 

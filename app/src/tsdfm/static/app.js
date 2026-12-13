@@ -190,6 +190,7 @@ const state = {
 
   nowPlaying: null,      // server's record, plus on_air/remaining
   remainingAt: 0,        // when `remaining` was received, for smooth local ticking
+  lag: 0,                // seconds this listener's audio runs behind the broadcast
   djs: [],
   upNext: [],
   listeners: [],
@@ -221,7 +222,8 @@ function setState(patch) {
 function remainingNow() {
   const np = state.nowPlaying;
   if (!np || !np.on_air || np.remaining == null) return null;
-  return Math.max(0, np.remaining - (Date.now() - state.remainingAt) / 1000);
+  // What is left to hear, not what is left to broadcast.
+  return Math.max(0, np.remaining - (Date.now() - state.remainingAt) / 1000 + state.lag);
 }
 
 function myQueue() {
@@ -973,6 +975,53 @@ setInterval(() => {
   if (state.phase === "live" && state.nowPlaying?.on_air) renderNowPlaying();
 }, 1000);
 
+// --------------------------------------------------------------- on-air timing
+//
+// The server announces a track the moment it goes on air, but the sound reaches this
+// listener seconds later, mostly because the browser buffers before it starts. So whatever
+// describes the track on air waits here until it can be heard. Chat, listeners and your
+// own queue are not held back.
+
+const ON_AIR_FIELDS = ["nowPlaying", "remainingAt", "upNext", "history", "votes", "favorited"];
+let pendingOnAir = [];       // [{ at, onAir }], oldest first
+let onAirReceived = false;
+
+const onAirKey = (onAir) => `${onAir.nowPlaying?.id}|${onAir.nowPlaying?.on_air}`;
+const shownOnAir = () => Object.fromEntries(ON_AIR_FIELDS.map((field) => [field, state[field]]));
+const latestOnAir = () => pendingOnAir.at(-1)?.onAir || shownOnAir();
+
+function receiveOnAir(onAir) {
+  const sameTrack = onAirKey(onAir) === onAirKey(latestOnAir());
+  if (pendingOnAir.length && sameTrack) {
+    pendingOnAir.at(-1).onAir = onAir;
+  } else if (sameTrack || !onAirReceived) {
+    onAirReceived = true;
+    setState(onAir);
+  } else {
+    pendingOnAir.push({ at: Date.now(), onAir });
+    releaseOnAir();
+  }
+}
+
+function releaseOnAir() {
+  state.lag = streamLag();
+  while (pendingOnAir.length && Date.now() - pendingOnAir[0].at >= state.lag * 1000) {
+    setState(pendingOnAir.shift().onAir);
+  }
+}
+setInterval(releaseOnAir, 250);
+
+// Skip, like and favourite act on the track being heard. If the broadcast has already
+// moved on, the click must not land on the next one; the server checks the id as well.
+function actOnTrack(type) {
+  const heard = state.nowPlaying?.id;
+  if (latestOnAir().nowPlaying?.id !== heard) {
+    showToast("This track is already over - the next one is on its way", "deny");
+    return;
+  }
+  send({ type, track: heard });
+}
+
 // ------------------------------------------------------------------ transport
 
 let ws = null;
@@ -997,12 +1046,15 @@ async function connect() {
     } else if (msg.type === "state") {
       setState({
         phase: "live",
-        nowPlaying: msg.now_playing,
-        remainingAt: Date.now(),
         djs: msg.dj_order,
-        upNext: msg.up_next || [],
         listeners: msg.users,
         chat: msg.chat_history,
+        djBreaksEnabled: !!msg.dj_breaks_enabled,
+      });
+      receiveOnAir({
+        nowPlaying: msg.now_playing,
+        remainingAt: Date.now(),
+        upNext: msg.up_next || [],
         history: msg.play_history || [],
         votes: {
           skip: msg.skip_votes,
@@ -1010,13 +1062,14 @@ async function connect() {
           like: msg.like_votes,
         },
         favorited: !!msg.favorited,
-        djBreaksEnabled: !!msg.dj_breaks_enabled,
       });
     } else if (msg.type === "progress") {
       // Countdown only - carries no track identity, so patch rather than replace.
-      if (!state.nowPlaying) return;
-      setState({
-        nowPlaying: { ...state.nowPlaying, remaining: msg.remaining, on_air: msg.on_air },
+      const latest = latestOnAir();
+      if (!latest.nowPlaying) return;
+      receiveOnAir({
+        ...latest,
+        nowPlaying: { ...latest.nowPlaying, remaining: msg.remaining, on_air: msg.on_air },
         remainingAt: Date.now(),
       });
     } else if (msg.type === "chat") {
@@ -1213,6 +1266,30 @@ for (const event of ["volumechange", "play", "playing", "pause", "waiting", "sta
   radioAudio.addEventListener(event, syncMuteIcon);
 }
 syncMuteIcon();
+
+// How far the sound is behind the broadcast, by the clock: time since the connection
+// opened minus time played. The element's own buffer can't tell - Chrome reports ~2.5 s
+// when it is 7 s behind, and doesn't notice what a network freeze adds.
+const ICECAST_BURST_SECONDS = 1.6;  // past audio sent on connect: burst-size at 320 kbps
+const MAX_LAG_SECONDS = 60;
+let streamStartedAt = null;
+let lastLag = 0;
+radioAudio.addEventListener("emptied", () => { streamStartedAt = null; });
+// Timed from the request, not from loadedmetadata: Chrome fires that only ~5 s in.
+for (const event of ["loadstart", "play"]) {
+  radioAudio.addEventListener(event, () => {
+    if (radioAudio.readyState === radioAudio.HAVE_NOTHING) streamStartedAt = Date.now();
+  });
+}
+
+function streamLag() {
+  if (radioAudio.paused) return 0;  // nothing to hear: show what is on air right now
+  if (streamStartedAt !== null) {
+    const lag = ICECAST_BURST_SECONDS + (Date.now() - streamStartedAt) / 1000 - radioAudio.currentTime;
+    lastLag = Math.min(MAX_LAG_SECONDS, Math.max(0, lag));
+  }
+  return lastLag;
+}
 
 function ensurePlaying() {
   // Unless the listener paused it, a live broadcast should be running - if it stopped
@@ -1484,9 +1561,9 @@ $("library-back").addEventListener("click", () => {
     : { ...lib, artist: null, albums: [], loading: false, error: "" } });
 });
 
-$("skip-btn").addEventListener("click", () => send({ type: "vote_skip" }));
-$("like-btn").addEventListener("click", () => send({ type: "vote_like" }));
-$("fav-btn").addEventListener("click", () => send({ type: "toggle_favorite" }));
+$("skip-btn").addEventListener("click", () => actOnTrack("vote_skip"));
+$("like-btn").addEventListener("click", () => actOnTrack("vote_like"));
+$("fav-btn").addEventListener("click", () => actOnTrack("toggle_favorite"));
 $("dj-breaks-btn").addEventListener("click", () => send({ type: "toggle_dj_breaks" }));
 $("hq-btn").addEventListener("click", () => {
   const hq = !state.hq;

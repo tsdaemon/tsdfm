@@ -197,6 +197,17 @@ Design notes, each of which is a bug that was actually hit:
 - **Metadata parsing must tolerate CRLF.** Liquidsoap's telnet terminates lines with
   `\r\n`; a regex anchored to `"$` silently matches nothing against the real server.
 
+## On-air timing
+
+Listeners hear the broadcast ~7 s late, almost all of it Chrome buffering before it starts
+(`tasks/done/stream-latency.md`). The server announces a track the moment it airs, so the page
+holds everything that describes the track on air (title, progress, "Up next", history, votes)
+until that moment has played for this listener. `streamLag()` works the delay out from the
+clock, so it stays right after a network freeze. While paused, the page shows what is on air now.
+
+Skip, like and favourite carry the id of the track being heard. If the broadcast has already
+moved on, the page says so and the server ignores them, so they never count for the next track.
+
 ## Uploaded files
 
 The "Your file" tab lets anyone queue an audio file from their own computer. `POST /api/upload`

@@ -659,3 +659,26 @@ async def test_favorite_clears_when_the_next_track_starts():
     await drain(room)
 
     assert room.favorited is False
+
+
+async def test_votes_for_a_track_that_is_over_do_not_hit_the_next_one():
+    """Audio reaches listeners seconds late, so a click can refer to the previous track."""
+    fake = FakeLiquidsoap()
+    room, _ = make_room(fake)
+    await room.add_user(User(id="u1", name="Ann"))
+    await room.add_track("u1", track(title="Old"))
+    await room.add_track("u1", track(title="New"))
+    await room._sync_once()
+    old = room.now_playing["id"]
+    fake.finish_track()
+    await room._sync_once()
+    await room._sync_once()
+    assert room.now_playing["title"] == "New"
+
+    await room.vote_skip("u1", old)
+    await room.vote_like("u1", old)
+    await room.toggle_favorite("u1", old)
+    assert (room.now_playing["title"], room.like_votes, room.favorited) == ("New", set(), False)
+
+    await room.vote_like("u1", room.now_playing["id"])
+    assert room.like_votes == {"u1"}
