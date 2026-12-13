@@ -52,7 +52,7 @@ services:
       # file lives on the room-state volume so no host bind mount is needed - drop a
       # dj-break-prompt.txt there to override the built-in default.
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      OPENROUTER_MODELS: ${OPENROUTER_MODELS:-openai/gpt-4o-mini,anthropic/claude-haiku-5.5}
+      OPENROUTER_MODELS: ${OPENROUTER_MODELS:-openai/gpt-6-luna,anthropic/claude-haiku-5.5,google/gemini-3.1-flash-lite,x-ai/grok-4.3,mistralai/mistral-small-2603,deepseek/deepseek-v4.1-flash}
       PIPER_URL: http://piper:5000
       DJ_BREAK_CACHE_DIR: /clips
       DJ_BREAK_CLIPS_DIR: /clips

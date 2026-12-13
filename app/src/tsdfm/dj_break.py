@@ -80,7 +80,7 @@ class DjBreakStudio:
     ):
         self.openrouter_url = openrouter_url.rstrip("/")
         self.api_key = api_key or ""
-        self.models = [m.strip() for m in models if m.strip()] or ["openai/gpt-4o-mini"]
+        self.models = [m.strip() for m in models if m.strip()] or ["openai/gpt-6-luna"]
         self.piper_url = piper_url.rstrip("/")
         self.cache_dir = Path(cache_dir)
         self.clips_dir = clips_dir.rstrip("/")
@@ -205,6 +205,10 @@ class DjBreakStudio:
                         ],
                     },
                 )
+                if resp.is_error:  # the body says why: bad parameter, rate limit, no credit
+                    logger.warning(
+                        "OpenRouter answered %s: %s", resp.status_code, resp.text[:300]
+                    )
                 resp.raise_for_status()
             data = resp.json()
             raw = data["choices"][0]["message"]["content"]
