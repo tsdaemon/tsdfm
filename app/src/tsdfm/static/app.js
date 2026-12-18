@@ -22,8 +22,6 @@ const PLACEHOLDER_ART = "data:image/svg+xml;utf8," + encodeURIComponent(
 const ICONS = {
   volumeOff: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z" /></svg>',
   volumeHigh: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z" /></svg>',
-  play: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8,5.14V19.14L19,12.14L8,5.14Z" /></svg>',
-  pause: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M14,19H18V5H14M6,19H10V5H6V19Z" /></svg>',
   close: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" /></svg>',
   plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" /></svg>',
 };
@@ -1223,14 +1221,12 @@ async function loadLogHistory() {
 
 const radioAudio = $("radio-audio");
 const muteBtn = $("mute-btn");
-const pauseBtn = $("pause-btn");
 const volumeSlider = $("volume-slider");
 const LIVE_LAG_TOLERANCE = 20;  // seconds of buffered backlog before we chase the live edge
 const STALL_RELOAD_MS = 8000;   // how long a stall must persist before we reconnect the stream
 let lastSyncedTrackId = null;
 let hiccupSinceTrackChange = false;
 let stallTimer = null;
-let userPaused = false;         // paused on purpose: nothing but the listener may restart the stream
 
 function setVolume(v) {
   volumeSlider.value = String(v);
@@ -1249,8 +1245,7 @@ function audioIsAudible() {
   // "Sound is reaching the listener" - all three have to be true. A blocked
   // autoplay leaves the element paused with muted still false, so checking
   // `muted` alone would show "on" while nothing is playing.
-  // A deliberate pause has its own button, so there the speaker shows only mute/volume.
-  return (userPaused || !radioAudio.paused) && !radioAudio.muted && radioAudio.volume > 0;
+  return !radioAudio.paused && !radioAudio.muted && radioAudio.volume > 0;
 }
 
 function syncMuteIcon() {
@@ -1292,9 +1287,8 @@ function streamLag() {
 }
 
 function ensurePlaying() {
-  // Unless the listener paused it, a live broadcast should be running - if it stopped
-  // (blocked autoplay, a network blip), get it going again.
-  if (userPaused) return;
+  // A live broadcast has no meaningful "pause" - if it stopped (blocked autoplay, a
+  // network blip), get it going again.
   if (radioAudio.paused) radioAudio.play().catch(() => {});
 }
 
@@ -1355,7 +1349,6 @@ for (const event of ["playing", "timeupdate"]) {
 }
 
 function syncStreamSource() {
-  if (userPaused) return;  // no source until the listener presses play
   // Both mounts carry the same program, so switching is just a reconnect to the
   // other one - keep playing (and muted-ness) across it, like reloadStream().
   const wanted = state.hq ? HQ_STREAM_URL : MP3_STREAM_URL;
@@ -1392,38 +1385,7 @@ function syncAudio() {
   if (!id) lastSyncedTrackId = null;
 }
 
-function syncPauseIcon() {
-  const playing = !radioAudio.paused;
-  pauseBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
-  pauseBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
-  pauseBtn.title = playing ? "Pause the stream (only for you)" : "Play live";
-}
-for (const event of ["play", "playing", "pause", "emptied"]) {
-  radioAudio.addEventListener(event, syncPauseIcon);
-}
-syncPauseIcon();
-// However playback was resumed (this button, media keys), the pause is over.
-radioAudio.addEventListener("play", () => {
-  userPaused = false;
-  syncStreamSource();
-});
-
-function pauseStream() {
-  userPaused = true;
-  clearTimeout(stallTimer);
-  stallTimer = null;
-  const wasMuted = radioAudio.muted;
-  radioAudio.pause();
-  // The broadcast goes on without us. Dropping the source closes the Icecast connection
-  // and the buffer, so playing again joins live, not where we left. (load() alone reopens
-  // the stream in Chrome and keeps downloading.)
-  radioAudio.removeAttribute("src");
-  radioAudio.load();
-  radioAudio.muted = wasMuted;
-}
-
 async function startPlayback() {
-  if (userPaused) return;
   // Default to audible: unmuted is what people expect from a radio.
   radioAudio.muted = false;
   try {
@@ -1494,13 +1456,6 @@ function onPopState(event) {
 
 $("history-prev").addEventListener("click", () => setState({ historyPage: state.historyPage - 1 }));
 $("history-next").addEventListener("click", () => setState({ historyPage: state.historyPage + 1 }));
-
-pauseBtn.addEventListener("click", () => {
-  if (!radioAudio.paused) return pauseStream();
-  userPaused = false;
-  syncStreamSource();
-  ensurePlaying();
-});
 
 muteBtn.addEventListener("click", () => {
   if (audioIsAudible()) {
