@@ -143,6 +143,11 @@ services whose config or image changed, so a routine app-only deploy leaves liqu
 and icecast — and the live stream — running. The public site and stream go from the tunnel
 through Traefik (`web_cloudflare`) — see `docs/architecture.md`.
 
+Every deploy is marked on GitHub: `task deploy` refuses uncommitted or unpushed code, and once
+the containers are up it records the commit as a Deployment in the repository's `theseus`
+environment (`scripts/mark-deploy.sh`, needs a signed-in `gh`; `scripts/mark-deploy.sh current`
+prints it). Anything that rebuilds images on its own builds that commit, never plain `main`.
+
 ## Development
 
 The app is a [uv](https://docs.astral.sh/uv/) project (`app/`, src layout at
