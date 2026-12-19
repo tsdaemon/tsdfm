@@ -130,7 +130,7 @@ Then, with a [Docker context](https://docs.docker.com/engine/context/working-wit
 named `theseus` pointed at the server over SSH:
 
 ```bash
-task deploy        # builds on the remote daemon and starts icecast + liquidsoap + app
+task deploy        # builds the images on GitHub, then starts icecast + liquidsoap + app
 task deploy:logs   # tail it
 task deploy:down   # stop it
 ```
@@ -146,7 +146,12 @@ through Traefik (`web_cloudflare`) — see `docs/architecture.md`.
 Every deploy is marked on GitHub: `task deploy` refuses uncommitted or unpushed code, and once
 the containers are up it records the commit as a Deployment in the repository's `theseus`
 environment (`scripts/mark-deploy.sh`, needs a signed-in `gh`; `scripts/mark-deploy.sh current`
-prints it). Anything that rebuilds images on its own builds that commit, never plain `main`.
+prints it).
+
+The images are built, tested together and published to `ghcr.io/tsdaemon/tsdfm-*` by
+[`images.yml`](.github/workflows/images.yml): on every `task deploy`, and weekly from the deployed
+commit, never plain `main`, for the base images' and packages' security fixes. To deploy a fork,
+change the image names there, in `docker-compose.deploy.yml` and in `scripts/build-images.sh`.
 
 ## Development
 

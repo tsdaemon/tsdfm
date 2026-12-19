@@ -1,5 +1,9 @@
+# Images come from ghcr.io, built by .github/workflows/images.yml; Watchtower on theseus keeps
+# them current between deploys.
 services:
   icecast:
+    build: !reset null
+    image: ghcr.io/tsdaemon/tsdfm-icecast:latest
     environment:
       ICECAST_AUTH_URL: http://app:${APP_PORT:-6490}/api/stream-auth
       # Normally unset here: a same-origin deploy (app and /radio.mp3 on one
@@ -15,7 +19,7 @@ services:
       traefik.http.services.tsdfm-stream.loadbalancer.server.port: "${ICECAST_PORT:-6491}"
 
   app:
-    build: ./app
+    image: ghcr.io/tsdaemon/tsdfm-app:latest
     depends_on:
       liquidsoap:
         # Wait for liquidsoap's telnet control port to actually accept connections,
@@ -99,6 +103,8 @@ services:
       homepage.widget.mappings[0].format: number
 
   liquidsoap:
+    build: !reset null
+    image: ghcr.io/tsdaemon/tsdfm-liquidsoap:latest
     # Base file publishes 127.0.0.1:1234 only for task dev's host-run app to
     # reach it - here app is a container on the same compose network and
     # reaches it by service name (liquidsoap:1234), so drop the publish.
@@ -109,6 +115,8 @@ services:
       - dj-break-cache:/clips
 
   piper:
+    build: !reset null
+    image: ghcr.io/tsdaemon/tsdfm-piper:latest
     # Only the app talks to it, over the compose network - drop the host publish.
     ports: !reset []
 

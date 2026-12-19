@@ -88,7 +88,7 @@ tasks:
       - rm -rf {{.APP_DIR}}/.venv
 
   deploy:
-    desc: Build and (re)start the full stack on the remote NAS, behind Traefik
+    desc: Build the images on GitHub and (re)start the full stack on the remote NAS, behind Traefik
     dotenv: ['.env.deploy']
     vars:
       DEPLOY_SHA:
@@ -98,8 +98,8 @@ tasks:
       - scripts/mark-deploy.sh check
       # `up` recreates only the services whose config or image actually changed,
       # so a routine app change leaves liquidsoap/icecast (and the stream) alone.
-      # --pull: the registry's base, not a cached copy; APT_REFRESH: Debian fixes once a week.
-      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml build --pull --build-arg APT_REFRESH=$(date +%G-W%V)
+      - scripts/build-images.sh {{.DEPLOY_SHA}}
+      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml pull
       - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml up -d
       - scripts/mark-deploy.sh record {{.DEPLOY_SHA}}
 
@@ -122,10 +122,15 @@ tasks:
       - scripts/mark-deploy.sh record {{.DEPLOY_SHA}}
 
   deploy:auth:build:
-    desc: Build app and Icecast on the NAS without restarting services
+    desc: Build the images on GitHub and pull app and Icecast onto the NAS, without restarting services
     dotenv: ['.env.deploy']
+    vars:
+      DEPLOY_SHA:
+        sh: git rev-parse HEAD
     cmds:
-      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml build --pull --build-arg APT_REFRESH=$(date +%G-W%V) app icecast
+      - scripts/mark-deploy.sh check
+      - scripts/build-images.sh {{.DEPLOY_SHA}}
+      - docker --context theseus compose -f docker-compose.yml -f docker-compose.deploy.yml pull app icecast
 
   deploy:auth:verify:
     desc: Read-only public authentication and audio check using the deploy invite

@@ -1,0 +1,87 @@
+name: images
+run-name: images ${{ inputs.commit || 'scheduled' }} ${{ inputs.request }}
+
+# Builds tsdfm's four images, tests them together and publishes them to ghcr.io.
+#   on a deploy   `task deploy` asks for the commit it deploys
+#   every week    the commit marked as deployed on theseus (scripts/mark-deploy.sh), never plain
+#                 main, so the base images' and packages' fixes arrive without new code. Weekly,
+#                 not daily: new Icecast and Liquidsoap images interrupt the stream for seconds.
+on:
+  schedule:
+    - cron: "11 2 * * 5"
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to build (empty = the deployed one)
+        default: ""
+      request:
+        description: Set by `task deploy` to find its run
+        default: ""
+
+concurrency:
+  group: images
+
+permissions: {}
+
+jobs:
+  images:
+    if: github.repository == 'tsdaemon/tsdfm'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      deployments: read
+      packages: write
+    env:
+      PREFIX: ghcr.io/tsdaemon/tsdfm-
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Choose the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.commit }}
+        run: |
+          sha=${REQUESTED:-$(scripts/mark-deploy.sh current)}
+          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$sha" origin/main
+          cp scripts/test-images.sh "$RUNNER_TEMP/"
+          git checkout --quiet --detach "$sha"
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "Built \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # No cache is kept between runs, so every run installs the current packages.
+      - name: Build
+        run: |
+          for service in app piper icecast liquidsoap; do
+            docker build --pull --tag "$PREFIX$service:latest" --tag "$PREFIX$service:$SHA" \
+              --tag "$PREFIX$service:$(date -u +%Y%m%d)" \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$SHA" "$service"
+          done
+
+      - name: Test
+        run: bash "$RUNNER_TEMP/test-images.sh" "$PREFIX"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push
+        run: for service in app piper icecast liquidsoap; do docker push --quiet --all-tags "$PREFIX$service"; done
+
+  # GitHub disables scheduled workflows after 60 days without repository activity; re-enabling resets that.
+  keepalive:
+    if: github.event_name == 'schedule' && github.repository == 'tsdaemon/tsdfm'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/images.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
